@@ -255,7 +255,7 @@ GitHub Releases 需要上传：
 - `juhe-pan-search-linux-amd64`、`juhe-pan-search-linux-arm64`：Linux 原生单文件程序；
 - 源码压缩包由 GitHub 自动生成。
 
-Docker 镜像通过 GitHub Actions 使用 `GITHUB_TOKEN` 推送到 `ghcr.io/kaixin88/juhe-pan-search`，标签包括 `latest`（main 分支）、版本 tag（如 `1.0.1`）与 `sha-<短哈希>`。首次发布后需确认 GHCR 包可见性为 public，NAS 匿名拉取才可用。
+Docker 镜像通过 GitHub Actions 使用 `GITHUB_TOKEN` 推送到 `ghcr.io/kaixin88/juhe-pan-search`，标签包括 `latest`（main 分支）、版本 tag（如 `1.0.1` / `v1.0.1`）与 `sha-<短哈希>`。首次发布后需确认 GHCR 包可见性为 public，NAS 匿名拉取才可用。当前 1.0.1 发布的可拉取标签为 `latest`、`v1.0.1` 与 `sha-a7c3b8b`。
 
 注意事项：
 

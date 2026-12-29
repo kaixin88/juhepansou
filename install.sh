@@ -61,6 +61,7 @@ install_native() {
   need_root "$@"
   ensure_curl
   command -v systemctl >/dev/null 2>&1 || die "未检测到 systemd，无法安装为系统服务。可改用：sudo bash $0 docker"
+  systemctl show-environment >/dev/null 2>&1 || die "当前系统未运行 systemd，无法安装为 system服务。容器环境请改用：sudo bash $0 docker"
 
   local arch
   case "$(uname -m)" in

@@ -141,6 +141,8 @@ curl -fsSL https://raw.githubusercontent.com/kaixin88/juhe-pan-search/main/insta
 sudo bash /tmp/juhe-install.sh
 ```
 
+> 如果访问 GitHub 较慢，也可以先 `git clone https://github.com/kaixin88/juhe-pan-search.git`，进入目录后直接执行 `sudo bash install.sh`。
+
 脚本会自动完成：识别架构 → 从 Releases 下载对应程序 → 创建系统服务 → 启动并做健康检查 → 打印访问地址和初始密码位置。默认信息：
 
 | 项目 | 默认值 |
