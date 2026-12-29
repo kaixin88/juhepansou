@@ -315,7 +315,7 @@ func main() {
 	}
 
 	err := wails.Run(&options.App{
-		Title:     "聚合网盘搜索 v1.1.0 固定版",
+		Title:     "聚合网盘搜索 v1.1.0 fixed",
 		Width:     1360,
 		Height:    860,
 		MinWidth:  1080,
@@ -351,8 +351,8 @@ func main() {
 			TitleBar:   mac.TitleBarDefault(),
 			Appearance: mac.DefaultAppearance,
 			About: &mac.AboutInfo{
-				Title:   "聚合网盘搜索 固定版",
-				Message: "聚合网盘搜索 v1.1.0 固定版\n无在线更新 · 无云端搜索源 · 内置 10 个固定搜索源\nMIT License · kaixin88",
+				Title:   "聚合网盘搜索 fixed",
+				Message: "聚合网盘搜索 v1.1.0 fixed\nMIT License · kaixin88",
 			},
 		},
 		SingleInstanceLock: &options.SingleInstanceLock{
