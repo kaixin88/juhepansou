@@ -2,15 +2,15 @@
 
 <img src="fnos/package/ICON_256.PNG" width="104" alt="聚合网盘搜索" />
 
-<h1>聚合网盘搜索 · JuhePanSearch</h1>
+<h1>聚合网盘搜索 · juhepansou</h1>
 
 <p><strong>装在 NAS 上的多网盘聚合搜索：一个搜索框，影视、学习课程、软件资料都能搜。</strong><br />
 影视剧、动漫综艺、考研考公、付费课程、电子书、软件工具、素材模板……输入关键词就能找，<br />
 只展示刚验证可用的链接，点开标题直达网盘并自动带入提取码。</p>
 
 <p>
-  <a href="https://github.com/kaixin88/juhe-pan-search/releases"><img src="https://img.shields.io/github/v/release/kaixin88/juhe-pan-search?style=flat-square&label=release&color=2ea44f" alt="release"></a>
-  <a href="https://github.com/kaixin88/juhe-pan-search/stargazers"><img src="https://img.shields.io/github/stars/kaixin88/juhe-pan-search?style=flat-square&label=stars" alt="stars"></a>
+  <a href="https://github.com/kaixin88/juhepansou/releases"><img src="https://img.shields.io/github/v/release/kaixin88/juhepansou?style=flat-square&label=release&color=2ea44f" alt="release"></a>
+  <a href="https://github.com/kaixin88/juhepansou/stargazers"><img src="https://img.shields.io/github/stars/kaixin88/juhepansou?style=flat-square&label=stars" alt="stars"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-black?style=flat-square" alt="license"></a>
   <img src="https://img.shields.io/badge/fnOS-1.2.0%2B-111111?style=flat-square" alt="fnOS">
   <img src="https://img.shields.io/badge/Docker-amd64%20%7C%20arm64-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker">
@@ -76,7 +76,7 @@
 
 适用于飞牛 fnOS 1.2.0 及以上系统。
 
-1. 在 [Releases](https://github.com/kaixin88/juhe-pan-search/releases) 下载最新版 [`JuhePanSearch.fpk`](https://github.com/kaixin88/juhe-pan-search/releases/latest/download/JuhePanSearch.fpk)；
+1. 在 [Releases](https://github.com/kaixin88/juhepansou/releases) 下载最新版 [`JuhePanSearch.fpk`](https://github.com/kaixin88/juhepansou/releases/latest/download/JuhePanSearch.fpk)；
 2. 打开飞牛「应用中心 → 手动安装」，选择 `.fpk` 文件安装；
 3. 如果弹出「安装文件校验失败 / 第三方应用」提示，选择 **继续安装** 即可；
 4. 安装完成后从桌面「聚合网盘搜索」打开，或浏览器访问 `http://<NAS-IP>:8520/`；
@@ -101,7 +101,7 @@ sudo appcenter-cli install-fpk /path/to/JuhePanSearch.fpk
 ```yaml
 services:
   juhe-pan-search:
-    image: ghcr.io/kaixin88/juhe-pan-search:latest
+    image: ghcr.io/kaixin88/juhepansou:latest
     container_name: juhe-pan-search
     restart: unless-stopped
     ports:
@@ -137,11 +137,11 @@ docker exec juhe-pan-search cat /app/data/initial_password.txt
 适用于 Debian、Ubuntu、CentOS、Rocky、Alpine 等常见 Linux（支持 `x86_64` 与 `aarch64`）：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/kaixin88/juhe-pan-search/main/install.sh -o /tmp/juhe-install.sh
+curl -fsSL https://raw.githubusercontent.com/kaixin88/juhepansou/main/install.sh -o /tmp/juhe-install.sh
 sudo bash /tmp/juhe-install.sh
 ```
 
-> 如果访问 GitHub 较慢，也可以先 `git clone https://github.com/kaixin88/juhe-pan-search.git`，进入目录后直接执行 `sudo bash install.sh`。
+> 如果访问 GitHub 较慢，也可以先 `git clone https://github.com/kaixin88/juhepansou.git`，进入目录后直接执行 `sudo bash install.sh`。
 
 脚本会自动完成：识别架构 → 从 Releases 下载对应程序 → 创建系统服务 → 启动并做健康检查 → 打印访问地址和初始密码位置。默认信息：
 
@@ -157,7 +157,7 @@ sudo bash /tmp/juhe-install.sh
 
 ```bash
 # 换端口安装（例如 8520）
-curl -fsSL https://raw.githubusercontent.com/kaixin88/juhe-pan-search/main/install.sh -o /tmp/juhe-install.sh
+curl -fsSL https://raw.githubusercontent.com/kaixin88/juhepansou/main/install.sh -o /tmp/juhe-install.sh
 sudo env PORT=8520 bash /tmp/juhe-install.sh
 
 # 用 Docker Compose 一键部署（Linux 或支持 SSH 的 NAS）
@@ -311,8 +311,8 @@ sudo cat /var/lib/juhe-pan-search/initial_password.txt
 需要 Go 1.25+、Node.js 22+。
 
 ```bash
-git clone https://github.com/kaixin88/juhe-pan-search.git
-cd juhe-pan-search
+git clone https://github.com/kaixin88/juhepansou.git
+cd juhepansou
 
 # 1. 构建前端（产物输出到 internal/webui/dist，会被内嵌进 Go 二进制）
 cd web

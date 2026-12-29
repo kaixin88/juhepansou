@@ -14,7 +14,7 @@
 
 set -euo pipefail
 
-REPO="kaixin88/juhe-pan-search"
+REPO="kaixin88/juhepansou"
 APP_NAME="juhe-pan-search"
 INSTALL_DIR="${INSTALL_DIR:-/opt/juhe-pan-search}"
 DATA_DIR="${DATA_DIR:-/var/lib/juhe-pan-search}"

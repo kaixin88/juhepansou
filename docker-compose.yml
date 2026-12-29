@@ -1,6 +1,6 @@
 services:
   juhe-pan-search:
-    image: ghcr.io/kaixin88/juhe-pan-search:${IMAGE_TAG:-latest}
+    image: ghcr.io/kaixin88/juhepansou:${IMAGE_TAG:-latest}
     container_name: juhe-pan-search
     restart: unless-stopped
     ports:

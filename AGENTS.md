@@ -21,7 +21,7 @@ go test ./...
 ## 部署与发布
 
 - 一键安装脚本：`install.sh`（`native` / `docker` / `uninstall`）
-- Docker 镜像：`.github/workflows/docker-image.yml` 推送到 `ghcr.io/kaixin88/juhe-pan-search`（linux/amd64 + linux/arm64）
+- Docker 镜像：`.github/workflows/docker-image.yml` 推送到 `ghcr.io/kaixin88/juhepansou`（linux/amd64 + linux/arm64）
 - Linux 发布资产：`juhe-pan-search-linux-amd64`、`juhe-pan-search-linux-arm64`
 - 飞牛应用包：Releases 中的 `JuhePanSearch.fpk`，打包脚本见 `fnos/build.ps1`（签名材料不入库）
 

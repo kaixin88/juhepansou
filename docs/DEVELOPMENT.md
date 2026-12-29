@@ -216,7 +216,7 @@ go test ./...
 直接使用预构建多架构镜像（推送到 `main` 或 `v*` 标签时由 `.github/workflows/docker-image.yml` 自动构建）：
 
 ```bash
-docker compose up -d        # 拉取 ghcr.io/kaixin88/juhe-pan-search:latest
+docker compose up -d        # 拉取 ghcr.io/kaixin88/juhepansou:latest
 ```
 
 本地从源码构建镜像：
@@ -255,7 +255,7 @@ GitHub Releases 需要上传：
 - `juhe-pan-search-linux-amd64`、`juhe-pan-search-linux-arm64`：Linux 原生单文件程序；
 - 源码压缩包由 GitHub 自动生成。
 
-Docker 镜像通过 GitHub Actions 使用 `GITHUB_TOKEN` 推送到 `ghcr.io/kaixin88/juhe-pan-search`，标签包括 `latest`（main 分支）、版本 tag（如 `1.0.1` / `v1.0.1`）与 `sha-<短哈希>`。首次发布后需确认 GHCR 包可见性为 public，NAS 匿名拉取才可用。当前 1.0.1 发布的可拉取标签为 `latest`、`v1.0.1` 与 `sha-a7c3b8b`。
+Docker 镜像通过 GitHub Actions 使用 `GITHUB_TOKEN` 推送到 `ghcr.io/kaixin88/juhepansou`，标签包括 `latest`（main 分支）、版本 tag（如 `1.0.1` / `v1.0.1`）与 `sha-<短哈希>`。首次发布后需确认 GHCR 包可见性为 public，NAS 匿名拉取才可用。当前 1.0.1 发布的可拉取标签包括 `latest`、`1.0.1` 与 `v1.0.1`。
 
 注意事项：
 
