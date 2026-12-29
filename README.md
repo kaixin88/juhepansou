@@ -378,7 +378,7 @@ xattr -dr com.apple.quarantine /Applications/juhepansou.app
 
 ## 开发与构建
 
-需要 Go 1.25+、Node.js 22+。
+需要 Go 1.26+、Node.js 22+。
 
 ```bash
 git clone https://github.com/kaixin88/juhepansou.git
@@ -404,7 +404,7 @@ docker build -f deploy/Dockerfile -t juhe-pan-search:local .
 
 ### 构建桌面版
 
-桌面版基于 Wails v2，复用 `internal/appcore` 与内嵌的 `internal/webui` 前端。需要 Go 1.25+、Node.js 22+、Wails CLI v2.17.6，以及对应平台的 WebView 依赖（Windows 为 WebView2，macOS 使用系统 WebKit）。
+桌面版基于 Wails v2，复用 `internal/appcore` 与内嵌的 `internal/webui` 前端。需要 Go 1.26+、Node.js 22+、Wails CLI v2.17.6，以及对应平台的 WebView 依赖（Windows 为 WebView2，macOS 使用系统 WebKit）。
 
 ```bash
 # 先构建前端（输出到 internal/webui/dist）

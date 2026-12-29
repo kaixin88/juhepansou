@@ -8,7 +8,7 @@
 
 ARG REGISTRY=docker.io/library/
 ARG NODE_IMAGE=node:22-alpine
-ARG GO_VERSION=1.25-alpine
+ARG GO_VERSION=1.26-alpine
 ARG ALPINE_VERSION=3.21
 
 # ---- Stage 1: Build Vue 3 + Tailwind Web UI ----

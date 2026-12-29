@@ -37,7 +37,7 @@ function Resolve-ToolPath([string]$given, [string]$defaultDir, [string]$fileName
 
 # 0. 工具
 $go = Get-Command 'go' -ErrorAction SilentlyContinue
-if (-not $go) { throw '找不到 go 命令，请先把 Go 加入 PATH（需要 Go 1.25+）。' }
+if (-not $go) { throw '找不到 go 命令，请先把 Go 加入 PATH（需要 Go 1.26+）。' }
 $go = $go.Source
 
 if (!$SignDir) { $SignDir = $env:FNOS_SIGN_DIR }

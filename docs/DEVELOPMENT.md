@@ -20,14 +20,14 @@
 
 ## 2. 技术栈
 
-- 后端：Go 1.25，单二进制，`CGO_ENABLED=0`
+- 后端：Go 1.26，单二进制，`CGO_ENABLED=0`
 - 数据库：SQLite（`modernc.org/sqlite`，纯 Go）
 - 常用依赖：`robfig/cron/v3`、`golang.org/x/net`、`golang.org/x/crypto`、`golang.org/x/text`
 - 前端：Vue 3.5 + TypeScript + Vite 6 + Tailwind CSS v4，图标使用 `lucide-vue-next`
 - 前端构建产物通过 `//go:embed` 内嵌进二进制（`internal/webui`）
 - 桌面端：Wails v2.17.6（Windows 使用 WebView2，macOS 使用 WKWebView）
 
-要求：Go 1.25+、Node 22+；构建桌面端还需安装 Wails CLI `v2.17.6`。
+要求：Go 1.26+、Node 22+；构建桌面端还需安装 Wails CLI `v2.17.6`。
 
 ---
 
