@@ -1,0 +1,36 @@
+services:
+  juhe-pan-search:
+    image: ghcr.io/kaixin88/juhe-pan-search:${IMAGE_TAG:-latest}
+    container_name: juhe-pan-search
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8080}:8080"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      PORT: 8080
+      DATA_DIR: /app/data
+      CACHE_DIR: /app/data/cache
+      DB_PATH: /app/data/juhe.db
+      # 可选：固定一个访问密钥；留空则首次启动自动生成，登录后在「API 与密钥」查看
+      API_KEY: ${API_KEY:-}
+      # 可选：全局出口代理（HTTP / SOCKS5）
+      PROXY_URL: ${PROXY_URL:-}
+      # 可选：单次搜索超时（毫秒）
+      SEARCH_TIMEOUT_MS: ${SEARCH_TIMEOUT_MS:-20000}
+      # 可选：允许的跨域来源，默认 *
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      # 可选：位于可信反向代理之后时设为 true
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+    volumes:
+      - ./data:/app/data
+    # NAS / ARM 低内存设备可按需取消注释限制
+    # deploy:
+    #   resources:
+    #     limits:
+    #       memory: 512M
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/v1/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

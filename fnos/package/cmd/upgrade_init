@@ -1,0 +1,34 @@
+#!/bin/bash
+# 升级前：停止旧版本进程，并备份数据库到 ${TRIM_PKGVAR}/backup。
+# 不修改 ${TRIM_PKGVAR} 下的数据库、API Key、收藏与设置，升级后继续沿用。
+
+APP_DIR="${TRIM_APPDEST}"
+DATA_ROOT="${TRIM_PKGVAR}"
+DATA_DIR="${DATA_ROOT}/data"
+PID_FILE="${DATA_ROOT}/server.pid"
+BACKUP_DIR="${DATA_ROOT}/backup"
+
+if [ -f "$PID_FILE" ]; then
+    pid="$(head -n 1 "$PID_FILE" 2>/dev/null | tr -d '[:space:]')"
+    [ -n "$pid" ] && kill -TERM "$pid" 2>/dev/null || true
+    rm -f "$PID_FILE"
+fi
+if command -v pkill >/dev/null 2>&1 && [ -n "$APP_DIR" ]; then
+    pkill -TERM -f "${APP_DIR}/bin/juhe-pan-search-linux" 2>/dev/null || true
+fi
+sleep 1
+
+DB="${DATA_DIR}/juhe.db"
+if [ -f "$DB" ] && [ -s "$DB" ]; then
+    mkdir -p "$BACKUP_DIR" 2>/dev/null || true
+    VER="${TRIM_OLD_APPVER:-unknown}"
+    if command -v sqlite3 >/dev/null 2>&1; then
+        sqlite3 "$DB" ".backup '${BACKUP_DIR}/juhe.db.${VER}.bak'" 2>/dev/null \
+            || cp -f "$DB" "${BACKUP_DIR}/juhe.db.${VER}.bak" 2>/dev/null || true
+    else
+        # 进程已停止：把主库连同 -wal/-shm 一起复制到按版本命名的备份目录
+        mkdir -p "${BACKUP_DIR}/${VER}" 2>/dev/null || true
+        cp -a "${DATA_DIR}/." "${BACKUP_DIR}/${VER}/" 2>/dev/null || true
+    fi
+fi
+exit 0

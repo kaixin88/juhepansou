@@ -1,0 +1,8 @@
+#!/bin/bash
+# 安装后初始化：准备持久数据目录与日志文件，不改动任何已有数据。
+
+DATA_ROOT="${TRIM_PKGVAR}"
+mkdir -p "${DATA_ROOT}/data" "${DATA_ROOT}/backup" "${TRIM_PKGTMP:-${DATA_ROOT}/tmp}" 2>/dev/null || true
+touch "${DATA_ROOT}/server.log" 2>/dev/null || true
+chmod 700 "${DATA_ROOT}/data" 2>/dev/null || true
+exit 0

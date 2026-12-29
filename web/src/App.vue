@@ -1,0 +1,356 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import {
+  Search,
+  Bookmark,
+  KeyRound,
+  Database,
+  Sun,
+  Moon,
+  Cloud,
+  Lock,
+  LogOut,
+  RefreshCw,
+  ExternalLink,
+  Sparkles,
+  ShieldCheck,
+  X,
+} from 'lucide-vue-next'
+import { apiFetch, AuthRequiredError } from './api'
+import SearchView from './views/SearchView.vue'
+import SubscriptionsView from './views/SubscriptionsView.vue'
+import ApiKeysView from './views/ApiKeysView.vue'
+import SourcesSettingsView from './views/SourcesSettingsView.vue'
+
+type Tab = 'search' | 'subs' | 'api' | 'sources'
+
+const activeTab = ref<Tab>('search')
+const darkMode = ref(false)
+const authRequired = ref(false)
+const authenticated = ref(true)
+const passwordInput = ref('')
+const authError = ref('')
+const authLoading = ref(false)
+const unreadCount = ref(0)
+const searchPrefill = ref('')
+const mobileSearchSeed = ref(0)
+const bookmarkSeed = ref(0)
+const subsSeed = ref(0)
+
+function goTab(tab: Tab) {
+  activeTab.value = tab
+  if (tab === 'search') bookmarkSeed.value++
+}
+
+function applyTheme(dark: boolean) {
+  darkMode.value = dark
+  document.documentElement.classList.toggle('dark', dark)
+  localStorage.setItem('juhe_theme', dark ? 'dark' : 'light')
+}
+
+function toggleTheme() {
+  applyTheme(!darkMode.value)
+}
+
+async function checkAuthAndUnread() {
+  try {
+    const st = await apiFetch<{ admin_password_enabled: boolean; authenticated: boolean }>('/api/auth/status')
+    authRequired.value = st.admin_password_enabled
+    authenticated.value = st.authenticated
+    if (st.admin_password_enabled && !st.authenticated) return
+    const linksRes = await apiFetch<{ has_update_total?: number }>('/api/console/subscriptions/links')
+    unreadCount.value = linksRes.has_update_total || 0
+  } catch (e) {
+    if (e instanceof AuthRequiredError) {
+      authRequired.value = true
+      authenticated.value = false
+    }
+  }
+}
+
+async function submitLogin() {
+  authError.value = ''
+  if (!passwordInput.value.trim()) {
+    authError.value = '请输入管理密码'
+    return
+  }
+  authLoading.value = true
+  try {
+    await apiFetch('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ password: passwordInput.value }),
+    })
+    passwordInput.value = ''
+    authRequired.value = true
+    authenticated.value = true
+    await checkAuthAndUnread()
+  } catch (e: any) {
+    authError.value = e?.message || '登录失败'
+  } finally {
+    authLoading.value = false
+  }
+}
+
+async function logout() {
+  try {
+    await apiFetch('/api/auth/logout', { method: 'POST' })
+  } catch {
+    // ignore
+  }
+  authenticated.value = false
+}
+
+function handleAuthRequired() {
+  authRequired.value = true
+  authenticated.value = false
+}
+
+const navItems = computed(() => [
+  { id: 'search' as Tab, label: '聚合搜索', short: '搜索', desc: '搜索网盘资源', icon: Search, badge: 0 },
+  { id: 'subs' as Tab, label: '分享收藏', short: '收藏', desc: '常用地址 · 自动检测更新', icon: Bookmark, badge: unreadCount.value },
+  { id: 'api' as Tab, label: 'API 与密钥', short: '密钥', desc: '接口 / OpenAPI / MCP', icon: KeyRound, badge: 0 },
+  { id: 'sources' as Tab, label: '设置', short: '设置', desc: '偏好 / 安全', icon: Database, badge: 0 },
+])
+
+const pageTitle = computed(() => {
+  switch (activeTab.value) {
+    case 'search':
+      return '聚合搜索'
+    case 'subs':
+      return '常用分享收藏'
+    case 'api':
+      return 'API 与密钥'
+    case 'sources':
+      return '系统设置'
+  }
+})
+
+onMounted(() => {
+  const saved = localStorage.getItem('juhe_theme')
+  if (saved === 'dark') applyTheme(true)
+  else if (saved === 'light') applyTheme(false)
+  else applyTheme(window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false)
+  checkAuthAndUnread()
+})
+</script>
+
+<template>
+  <div class="min-h-screen flex flex-col lg:flex-row">
+    <!-- Desktop Sidebar -->
+    <aside
+      class="hidden lg:flex lg:flex-col lg:w-64 xl:w-68 shrink-0 sticky top-0 h-screen border-r border-slate-200/70 dark:border-slate-800/70 glass-panel p-4"
+    >
+      <!-- Brand -->
+      <div class="flex items-center gap-3 px-2 py-1.5">
+        <div
+          class="h-10 w-10 rounded-2xl bg-gradient-to-br from-indigo-500 via-indigo-600 to-cyan-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/25 shrink-0"
+        >
+          <Cloud class="h-5 w-5" />
+        </div>
+        <div class="min-w-0">
+          <div class="font-bold text-base tracking-tight leading-tight">聚合网盘搜索</div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">多平台聚合 · 逐条检测 · 分享收藏</div>
+        </div>
+      </div>
+
+      <!-- Nav -->
+      <nav class="mt-6 flex-1 space-y-1.5">
+        <button
+          v-for="item in navItems"
+          :key="item.id"
+          @click="goTab(item.id)"
+          class="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left transition-all"
+          :class="
+            activeTab === item.id
+              ? 'bg-gradient-to-r from-indigo-500/15 via-indigo-500/10 to-cyan-500/10 text-indigo-700 dark:text-indigo-200 border border-indigo-500/30 shadow-sm'
+              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-500/8 hover:text-slate-900 dark:hover:text-slate-100 border border-transparent'
+          "
+        >
+          <component :is="item.icon" class="h-[18px] w-[18px] shrink-0" />
+          <div class="min-w-0 flex-1">
+            <div class="text-sm font-semibold leading-tight flex items-center gap-2">
+              <span>{{ item.label }}</span>
+              <span
+                v-if="item.badge > 0"
+                class="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold bg-rose-500 text-white"
+              >
+                {{ item.badge > 99 ? '99+' : item.badge }}
+              </span>
+            </div>
+            <div class="text-[11px] text-slate-400 dark:text-slate-500 truncate mt-0.5">{{ item.desc }}</div>
+          </div>
+        </button>
+      </nav>
+
+      <!-- Footer principles & theme -->
+      <div class="space-y-3 pt-4 border-t border-slate-200/60 dark:border-slate-800/60">
+        <div class="rounded-2xl bg-slate-500/5 dark:bg-slate-800/40 p-3 text-[11px] text-slate-500 dark:text-slate-400 space-y-1.5">
+          <div class="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
+            <ShieldCheck class="h-3.5 w-3.5 text-emerald-500" />
+            <span>不登录网盘 · 零 Cookie</span>
+          </div>
+          <p class="leading-relaxed">不保存任何网盘账号信息，所有保存/转存/下载操作均跳转浏览器完成。</p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button @click="toggleTheme" class="btn-secondary flex-1 justify-center" title="切换深浅色主题">
+            <Sun v-if="darkMode" class="h-4 w-4 text-amber-400" />
+            <Moon v-else class="h-4 w-4 text-indigo-500" />
+            <span>{{ darkMode ? '浅色模式' : '深色模式' }}</span>
+          </button>
+          <button
+            v-if="authRequired && authenticated"
+            @click="logout"
+            class="btn-secondary"
+            title="退出管理密码会话"
+          >
+            <LogOut class="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 flex flex-col min-w-0 min-h-screen">
+      <!-- Mobile / Top Header -->
+      <header
+        class="lg:hidden sticky top-0 z-30 glass-panel border-b border-slate-200/70 dark:border-slate-800/70 px-4 py-3 flex items-center justify-between"
+      >
+        <div class="flex items-center gap-2.5">
+          <div
+            class="h-8 w-8 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/25"
+          >
+            <Cloud class="h-4 w-4" />
+          </div>
+          <div>
+            <div class="font-bold text-sm leading-tight">聚合网盘搜索</div>
+            <div class="text-[10px] text-slate-500 dark:text-slate-400">{{ pageTitle }}</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button @click="toggleTheme" class="btn-ghost p-2" title="切换主题">
+            <Sun v-if="darkMode" class="h-4 w-4 text-amber-400" />
+            <Moon v-else class="h-4 w-4 text-indigo-500" />
+          </button>
+          <button
+            v-if="authRequired && authenticated"
+            @click="logout"
+            class="btn-ghost p-2"
+            title="退出"
+          >
+            <LogOut class="h-4 w-4" />
+          </button>
+        </div>
+      </header>
+
+      <!-- Desktop Top Bar -->
+      <header
+        class="hidden lg:flex sticky top-0 z-20 h-14 px-8 items-center justify-between glass-panel border-b border-slate-200/60 dark:border-slate-800/60"
+      >
+        <div class="flex items-center gap-2.5">
+          <h1 class="text-base font-bold">{{ pageTitle }}</h1>
+          <span class="text-xs text-slate-400 dark:text-slate-500">·</span>
+          <span class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
+            <Sparkles class="h-3.5 w-3.5 text-indigo-500" />
+            多平台聚合 · 逐条检测 · 去重排序
+          </span>
+        </div>
+        <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 font-medium">
+            <span class="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            服务运行中
+          </span>
+        </div>
+      </header>
+
+      <!-- Page Content -->
+      <main class="flex-1 px-3 sm:px-6 lg:px-8 py-4 lg:py-6 pb-24 lg:pb-8 max-w-[1440px] w-full mx-auto min-w-0">
+        <SearchView
+          v-if="authenticated"
+          v-show="activeTab === 'search'"
+          :prefill="searchPrefill"
+          :seed="mobileSearchSeed"
+          :bookmark-seed="bookmarkSeed"
+          @subscribe="goTab('subs')"
+          @bookmark-saved="subsSeed++"
+          @auth-required="handleAuthRequired"
+        />
+        <SubscriptionsView
+          v-if="activeTab === 'subs' && authenticated"
+          :refresh-seed="subsSeed"
+          @unread-changed="unreadCount = $event"
+          @auth-required="handleAuthRequired"
+        />
+        <ApiKeysView
+          v-if="activeTab === 'api' && authenticated"
+          @auth-required="handleAuthRequired"
+        />
+        <SourcesSettingsView
+          v-if="activeTab === 'sources' && authenticated"
+          @auth-required="handleAuthRequired"
+        />
+      </main>
+    </div>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav
+      class="lg:hidden fixed bottom-0 inset-x-0 z-30 glass-panel border-t border-slate-200/70 dark:border-slate-800/70 px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] flex items-center justify-around"
+    >
+      <button
+        v-for="item in navItems"
+        :key="item.id"
+        @click="goTab(item.id)"
+        class="relative flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl transition-colors"
+        :class="activeTab === item.id ? 'text-indigo-600 dark:text-indigo-300 font-semibold' : 'text-slate-500 dark:text-slate-400'"
+      >
+        <component :is="item.icon" class="h-5 w-5" />
+        <span class="text-[11px]">{{ item.short }}</span>
+        <span
+          v-if="item.badge > 0"
+          class="absolute top-0.5 right-1.5 min-w-[16px] h-[16px] px-1 rounded-full text-[9px] font-bold bg-rose-500 text-white flex items-center justify-center"
+        >
+          {{ item.badge > 99 ? '99+' : item.badge }}
+        </span>
+      </button>
+    </nav>
+
+    <!-- Admin Password Login Overlay -->
+    <div
+      v-if="authRequired && !authenticated"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-sm p-4"
+    >
+      <div class="glass-card w-full max-w-sm rounded-3xl p-6 space-y-4 bg-white dark:bg-slate-900">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="h-10 w-10 rounded-2xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 flex items-center justify-center">
+              <Lock class="h-5 w-5" />
+            </div>
+            <div>
+              <h2 class="font-bold text-base">管理密码验证</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">控制台已启用管理密码保护</p>
+            </div>
+          </div>
+        </div>
+        <form @submit.prevent="submitLogin" class="space-y-3">
+          <input
+            v-model="passwordInput"
+            type="password"
+            autocomplete="current-password"
+            autofocus
+            placeholder="请输入管理密码"
+            class="input-base"
+          />
+          <p v-if="authError" class="text-xs text-rose-500">{{ authError }}</p>
+          <button type="submit" :disabled="authLoading" class="btn-primary w-full py-2.5">
+            <RefreshCw v-if="authLoading" class="h-4 w-4 animate-spin" />
+            <span>{{ authLoading ? '验证中...' : '进入控制台' }}</span>
+          </button>
+        </form>
+        <div class="text-[11px] text-slate-400 dark:text-slate-500 flex items-start gap-1.5">
+          <X class="h-3.5 w-3.5 shrink-0 mt-0.5" />
+          <span>首次安装的初始密码见应用数据目录 initial_password.txt 或应用日志，登录后请在「设置」中修改。若遗忘管理密码，可在 NAS 上删除 data/juhe.db 的 settings 表中 admin_password_hash 记录并重启服务，系统会重新生成初始密码文件。</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>

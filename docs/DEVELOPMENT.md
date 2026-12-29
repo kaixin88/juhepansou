@@ -1,0 +1,298 @@
+# 聚合网盘搜索 · 开发文档
+
+> 适合想了解代码结构、自行构建或参与维护的开发者。
+> 用户使用与部署请先看 `README.md`。
+
+---
+
+## 1. 项目简介
+
+聚合网盘搜索是一个可自建的多网盘聚合搜索服务：Go 单二进制内嵌 Vue 3 前端，对外提供 Web 界面、REST API、OpenAPI 与 MCP 接口。
+
+设计原则：
+
+- 零登录、零 Cookie：不保存任何网盘账号，不调用用户 Cookie。
+- 服务端只提供链接与提取码，保存/转存/下载由用户在浏览器中完成。
+- 链接检测仅做匿名访问，不绕过验证码或反爬机制。
+- `/api/v1/*` 与 `/mcp` 始终要求 API Key；控制台始终要求管理密码会话（首次启动自动生成初始密码，见 `data/initial_password.txt` 或启动日志）；HTTP 默认仅监听 IPv4，IPv6 需在设置中显式开启。
+
+---
+
+## 2. 技术栈
+
+- 后端：Go 1.25，单二进制，`CGO_ENABLED=0`
+- 数据库：SQLite（`modernc.org/sqlite`，纯 Go）
+- 常用依赖：`robfig/cron/v3`、`golang.org/x/net`、`golang.org/x/crypto`、`golang.org/x/text`
+- 前端：Vue 3.5 + TypeScript + Vite 6 + Tailwind CSS v4，图标使用 `lucide-vue-next`
+- 前端构建产物通过 `//go:embed` 内嵌进二进制（`internal/webui`）
+
+要求：Go 1.25+、Node 22+。
+
+---
+
+## 3. 目录结构
+
+```
+.
+├─ cmd/server/main.go            # 启动装配与后台调度
+├─ internal/
+│  ├─ config/                    # 环境变量读取
+│  ├─ model/                     # 领域模型与常量
+│  ├─ netutil/                   # HTTP 客户端（含代理）、URL 解析、平台识别
+│  ├─ store/                     # SQLite：设置、API Key、插件配置、缓存、收藏
+│  ├─ tokenizer/                 # 文本规范化与分词工具
+│  ├─ source/                    # 搜索来源适配器（source 接口 + 各来源实现）
+│  ├─ verifier/                  # 匿名链接检测
+│  ├─ aggregator/                # 多来源结果汇总、去重、流式输出
+│  ├─ subscription/              # 常用分享地址收藏与后台巡检
+│  ├─ api/                       # 路由、中间件、OpenAPI、MCP
+│  └─ webui/                     # 内嵌前端产物
+├─ web/                          # Vue 前端源码
+├─ deploy/                       # Dockerfile 与容器入口脚本
+├─ fnos/                         # 飞牛 fnOS 应用包：package/ 包骨架，build.ps1 构建脚本
+├─ docs/screenshots/             # README 界面截图
+├─ .github/workflows/            # CI（前端构建 + go vet/test）与 GHCR 多架构镜像发布
+├─ install.sh                    # Linux 原生 / Docker 一键安装与卸载脚本
+├─ docker-compose.yml
+└─ .env.example
+```
+
+---
+
+## 4. 运行时数据流
+
+```
+浏览器 / 外部 API
+   │  REST 或 SSE（/api/v1/search/stream、/api/console/search/stream）
+   ▼
+api.Server ─► aggregator ─► internal/source 下的各搜索适配器（并发请求）
+                  │
+                  ├─ 结果汇总、去重
+                  ├─ verifier 匿名检测候选链接
+                  └─ SSE 事件：partial → link / progress → complete
+```
+
+- 搜索结果默认 `verify=stream`：候选链接逐条检测，检测通过的链接立即通过 SSE 返回前端；`invalid` / `unknown` / `unchecked` 的链接不会出现在结果里。
+- 后台定时任务（cron）负责已收藏分享链接的巡检与内容变化识别。
+- 外部来源的请求统一走 `internal/netutil` 的 HTTP 客户端（支持代理）与 `internal/store` 的查询缓存。
+
+---
+
+## 5. 配置项（环境变量）
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `HOST` | `0.0.0.0` | 监听地址 |
+| `PORT` | `8080` | 监听端口 |
+| `DATA_DIR` | `./data` | 数据根目录（SQLite 与缓存） |
+| `DB_PATH` | `<DATA_DIR>/juhe.db` | SQLite 文件路径 |
+| `CACHE_DIR` | `<DATA_DIR>/cache` | 兼容保留目录 |
+| `API_KEY` | 空 | 固定/覆盖一个默认 API Key（留空自动生成） |
+| `PROXY_URL` | 空 | 全局出口代理；回退顺序 `PROXY_URL → SOCKS5_PROXY → HTTP_PROXY` |
+| `SEARCH_TIMEOUT_MS` | `20000` | 单次聚合搜索超时（毫秒） |
+| `STREAM_VERIFY_TIMEOUT_MS` | `45000` | 流式检测的额外时间预算（毫秒） |
+| `CORS_ORIGINS` | `*` | 允许的跨域来源 |
+| `TRUST_PROXY` | `false` | 位于可信反向代理之后时设为 `true`，用于识别真实客户端 IP（X-Forwarded-For）与 HTTPS（X-Forwarded-Proto） |
+| `LOG_LEVEL` | `info` | 日志级别 |
+
+Docker 构建参数（`deploy/Dockerfile`）：`REGISTRY`（基础镜像前缀）、`APK_MIRROR`（Alpine 源）、`GOPROXY`。
+
+---
+
+## 6. 数据库
+
+SQLite 由 `internal/store` 管理，启动时自动建表与补齐缺失列（只做追加式迁移，不删除已有表/列）。
+
+| 表 | 用途 |
+|---|---|
+| `settings` | 应用设置、管理密码哈希、会话密钥 |
+| `plugins` | 在线搜索源配置（启动时补齐默认项，不覆盖用户修改） |
+| `api_keys` | API Key（仅存展示用掩码） |
+| `verify_cache` | 链接检测结果缓存 |
+| `link_subscriptions` | 常用分享地址收藏与内容更新记录 |
+| `query_cache` | 上游查询结果缓存 |
+| `keyword_subscriptions`、`subscription_updates`、`static_sources` | 旧版本兼容保留，新版本不再写入 |
+
+---
+
+## 7. 数据源
+
+- 所有搜索来源位于 `internal/source/`，由 `aggregator` 统一并发调用。
+- 新增一个公开 JSON 源：
+  1. 在 `internal/source/pansou/` 对应文件实现插件接口（`ID()` + `Search()`），通过 `doJSONRequest` 发起请求；
+  2. 用 `convertShortLinks()` 把上游返回的链接结构转成 `model.ResourceLink`；
+  3. 在 `defaultPluginRegistry()` 中注册；
+  4. 在 `store.seedDefaults()` 中补充默认配置；
+  5. 补单测并做端到端验证。
+- 来源配置（启用状态、地址、超时等）可在控制台设置或通过 `/api/v1/sources` 查看。
+
+---
+
+## 8. 链接检测
+
+检测结果状态：
+
+| 状态 | 含义 |
+|---|---|
+| `valid` | 明确确认链接有效 |
+| `pwd_required` | 分享存在，需要提取码 |
+| `invalid` | 失效、取消或不存在 |
+| `unknown` | 网络异常、验证码或上游无法判断（不视为可用） |
+| `unchecked` | 尚未检测（不视为可用） |
+
+检测模块保持匿名访问，不读取用户登录态，不绕过验证码或反爬；同一链接的并发检测会合并执行。
+
+---
+
+## 9. HTTP 接口一览
+
+公开接口：`GET /api/v1/health`、`GET /openapi.json`、`/api/auth/*`
+
+外部 API（需 API Key：`X-API-Key` / `Authorization: Bearer` / `?api_key=`）：
+
+```
+GET  /api/v1/search            q,page,page_size,platform,category,sort,only_valid,verify,format
+GET  /api/v1/search/stream     SSE 流式搜索
+GET  /api/v1/items/{id}
+POST /api/v1/verify
+GET  /api/v1/sources
+GET/POST /api/v1/subscriptions/links
+POST /mcp                      JSON-RPC 2.0（search_resources / get_item / verify_links / list_sources / list_subscriptions / add_link_subscription）
+```
+
+控制台接口（始终需要管理密码会话 Cookie）：
+
+```
+GET/POST   /api/console/search[/stream]
+POST       /api/console/verify
+GET        /api/console/stats
+GET/PUT    /api/console/plugins
+GET/PUT    /api/console/settings
+POST       /api/console/admin-password
+GET/POST   /api/console/subscriptions/links
+```
+
+完整的参数与响应结构见 `GET /openapi.json`。
+
+---
+
+## 10. 前端
+
+```
+web/src/
+├─ main.ts / style.css
+├─ App.vue                    # 侧边栏 / 底部导航、主题、管理密码
+├─ api.ts                     # 请求封装、SSE 流式搜索、提取码拼接
+├─ types.ts                   # API 类型、平台与状态元数据
+└─ views/
+   ├─ SearchView.vue          # 搜索、筛选、逐行结果列表
+   ├─ SubscriptionsView.vue   # 分享地址收藏
+   ├─ ApiKeysView.vue         # API Key 与接入示例
+   └─ SourcesSettingsView.vue # 设置页
+```
+
+界面约定：
+
+- 文案面向普通用户，不展示内部实现术语、内部状态字段或数据源标识。
+- 搜索首页不自动展示资源；搜索结果每条可用链接一行，标题可直接点击打开（自动带入并复制提取码）。
+- 只展示已确认可用的链接，失效/未确认链接不进入列表。
+- 移动端（390px）不得出现横向溢出；改动 UI 后请同时检查桌面 1440px 与移动 390px。
+- 前端构建：`cd web && npm install && npm run build`（产物在 `internal/webui/dist`）。
+
+---
+
+## 11. 构建、测试与部署
+
+### 本地
+
+```bash
+cd web && npm install && npm run build && cd ..
+go build -o bin/juhe-pan-search ./cmd/server
+go test ./...
+```
+
+### Docker
+
+直接使用预构建多架构镜像（推送到 `main` 或 `v*` 标签时由 `.github/workflows/docker-image.yml` 自动构建）：
+
+```bash
+docker compose up -d        # 拉取 ghcr.io/kaixin88/juhe-pan-search:latest
+```
+
+本地从源码构建镜像：
+
+```bash
+docker build -f deploy/Dockerfile -t juhe-pan-search:local .
+```
+
+或指定版本标签启动：
+
+```bash
+IMAGE_TAG=1.0.1 docker compose up -d
+```
+
+多架构构建（本地已安装 buildx 时）：
+
+```bash
+docker buildx build --platform linux/amd64,linux/arm64 -f deploy/Dockerfile -t juhe-pan-search:latest .
+```
+
+### 一键安装脚本（install.sh）
+
+`install.sh` 支持三种模式：
+
+- `sudo bash install.sh`：Linux 原生安装（systemd），自动识别 `x86_64` / `aarch64`，从 GitHub Releases 下载 `juhe-pan-search-linux-<arch>` 到 `/opt/juhe-pan-search`，数据目录 `/var/lib/juhe-pan-search`，服务名 `juhe-pan-search`；
+- `sudo bash install.sh docker`：下载根目录 `docker-compose.yml` 并用 Docker Compose 启动；
+- `sudo bash install.sh uninstall`：卸载原生程序与 systemd 服务，保留数据目录。
+
+支持环境变量 `PORT`、`VERSION`、`DATA_DIR`、`INSTALL_DIR`、`COMPOSE_DIR`。修改时注意保持 LF 换行，并同步更新 README 中的默认路径与端口。
+
+### 发布资产
+
+GitHub Releases 需要上传：
+
+- `JuhePanSearch.fpk`：飞牛 fnOS 签名应用包（版本号在 manifest 与 release tag 中）；
+- `juhe-pan-search-linux-amd64`、`juhe-pan-search-linux-arm64`：Linux 原生单文件程序；
+- 源码压缩包由 GitHub 自动生成。
+
+Docker 镜像通过 GitHub Actions 使用 `GITHUB_TOKEN` 推送到 `ghcr.io/kaixin88/juhe-pan-search`，标签包括 `latest`（main 分支）、版本 tag（如 `1.0.1`）与 `sha-<短哈希>`。首次发布后需确认 GHCR 包可见性为 public，NAS 匿名拉取才可用。
+
+注意事项：
+
+- Dockerfile 不要写 `# syntax=docker/dockerfile:1.7`。
+- Alpine 源可通过 `APK_MIRROR` 参数替换（如 `mirrors.aliyun.com`）。
+- `./data` 以 bind mount 挂载时，入口脚本会先修正目录属主再降权运行。
+- 不要把宿主机的 `web/node_modules` 带进 Linux 构建上下文，只同步源码与 `package*.json`。
+- 首次启动会在 `DATA_DIR` 生成 SQLite 数据库与默认配置。
+
+### 飞牛 fnOS（FPK）
+
+`fnos/package/` 是应用包骨架，`fnos/build.ps1` 负责交叉编译与打包：
+
+```
+fnos/
+├─ build.ps1                     # 校验 → go test → 交叉编译 linux/amd64+arm64 → fnpack → 产物校验
+└─ package/
+   ├─ manifest                   # appname=JuhePanSearch、version、display_name、service_port=8520 等
+   ├─ ICON.PNG / ICON_256.PNG    # 应用中心图标
+   ├─ app/ui/config              # 桌面入口（type=url, http, port=8520, allUsers）
+   ├─ app/ui/images/             # 入口图标 icon_64.png / icon_256.png
+   ├─ config/privilege           # 运行用户 juhepansou（run-as: package）
+   ├─ config/resource            # {}
+   ├─ cmd/                       # main / install_* / upgrade_* / uninstall_* / config_*
+   └─ wizard/                     # 空（无安装向导）
+```
+
+- 构建：`pwsh -File fnos/build.ps1`，签名材料目录用 `FNOS_SIGN_DIR` 或 `-SignDir` 指定（内含 `fnpack.exe`、`developer.key`、`developer.crt`），产物输出到 `dist/JuhePanSearch.fpk`；`-NoSign` 仅用于本地调试。签名材料不进入仓库、暂存目录和产物（脚本会校验包内无 `*.key`、签名包含 `META-INF/*`）。
+- 运行：`cmd/main` 以 `HOST=0.0.0.0 PORT=${TRIM_SERVICE_PORT:-8520}` 启动 `bin/juhe-pan-search-linux-<arch>`，数据在 `${TRIM_PKGVAR}/data`（`juhe.db`）、日志 `${TRIM_PKGVAR}/server.log`（≥5MB 滚动 `.1`）、`umask 077`。
+- 升级：`upgrade_init` 停进程并把数据库备份到 `${TRIM_PKGVAR}/backup`（`sqlite3` 可用时 `.backup` 为 `juhe.db.<旧版本>.bak`，否则整目录复制到 `backup/<旧版本>/`）；数据库结构迁移由程序启动时幂等完成。
+- 卸载：`uninstall_init` 仅停进程，保留 `${TRIM_PKGVAR}` 下的数据。
+- 脚本必须 LF 换行、UTF-8 无 BOM（`build.ps1` 会自动规范化并校验）。
+- `build/`、`dist/` 属构建产物，不提交。
+
+---
+
+## 12. 路线图
+
+- Phase 1：NAS / Web 服务端（搜索、收藏、接口、检测、部署）
+- Phase 2：Android / iOS / macOS / Windows 客户端（复用同一套 API）

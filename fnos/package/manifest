@@ -1,0 +1,17 @@
+appname               = JuhePanSearch
+version               = 1.0.1
+display_name          = 聚合网盘搜索
+changelog             = 安全加固：默认启用管理密码保护（首次安装自动生成初始密码，未登录无法查看完整 API 密钥或修改设置、订阅与管理接口，管理密码不可关闭）；默认关闭 IPv6 监听，可在「系统设置」中按需开启，并明确提示公网暴露风险。
+desc                  = 装在飞牛 NAS 上的多网盘聚合搜索工具：看电影、电视剧、动漫、综艺，找学习资料、考研考公考证课程、付费网课、电子书、软件、游戏、素材模板，或者其他各类资源，只需输入关键词，就能同时搜索多个公开来源的网盘分享，结果集中在一个页面展示。每条链接都会检测是否可用，点击标题直接打开网盘页面并自动带入提取码；还能收藏常用分享、有更新时提醒。不用登录网盘账号，不保存 Cookie，电脑和手机浏览器都能用，另提供接口给其他程序调用。
+source                = thirdparty
+platform              = all
+maintainer            = kaixin88
+maintainer_url        = https://github.com/kaixin88
+distributor           = kaixin88
+distributor_url       = https://github.com/kaixin88
+os_min_version        = 1.2.0
+desktop_uidir         = ui
+desktop_applaunchname = JuhePanSearch.main
+ctl_stop              = true
+service_port          = 8520
+checkport             = false

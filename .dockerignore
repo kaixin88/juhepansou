@@ -1,0 +1,16 @@
+.git
+.github
+/data
+/bin
+/dist
+/.env
+/.env.*
+web/node_modules
+/fnos/build
+/docs/screenshots
+*.fpk
+*.key
+*.crt
+*.pem
+README.md
+AGENTS.md

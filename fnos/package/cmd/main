@@ -1,0 +1,180 @@
+#!/bin/bash
+# 聚合网盘搜索 · 飞牛 fnOS 生命周期脚本（start / stop / status）
+#
+# 程序文件：${TRIM_APPDEST}/bin/juhe-pan-search-linux-<arch>（升级时会被整体替换）
+# 运行数据：${TRIM_PKGVAR}/data/juhe.db（SQLite，含设置、API Key、收藏与缓存，升级保留）
+# 日志文件：${TRIM_PKGVAR}/server.log（超过 5MB 滚动一份旧日志）
+
+APP_DIR="${TRIM_APPDEST}"
+DATA_ROOT="${TRIM_PKGVAR}"
+DATA_DIR="${DATA_ROOT}/data"
+LOG_FILE="${DATA_ROOT}/server.log"
+PID_FILE="${DATA_ROOT}/server.pid"
+PORT="${TRIM_SERVICE_PORT:-8520}"
+LISTEN_HOST="0.0.0.0"
+BIN=""
+
+# 数据库里有 API Key 与管理密码哈希，进程新建的文件只给应用用户自己读写
+umask 077
+
+export HOME="${TRIM_PKGHOME:-${DATA_ROOT}}"
+export TMPDIR="${TRIM_PKGTMP:-${DATA_ROOT}/tmp}"
+
+mkdir -p "${DATA_DIR}" "${TMPDIR}" "${DATA_ROOT}/backup" 2>/dev/null || true
+
+if [ -f "$LOG_FILE" ]; then
+    _log_size="$(wc -c < "$LOG_FILE" 2>/dev/null | tr -d '[:space:]')"
+    case "$_log_size" in
+        ''|*[!0-9]*) ;;
+        *) [ "$_log_size" -ge 5242880 ] && mv -f "$LOG_FILE" "${LOG_FILE}.1" 2>/dev/null ;;
+    esac
+fi
+touch "$LOG_FILE" 2>/dev/null || true
+
+log() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG_FILE"
+}
+
+fail() {
+    # 同时写应用日志和应用中心弹出的临时日志，用户两边都能看到失败原因
+    log "ERROR: $*"
+    echo "$*" > "${TRIM_TEMP_LOGFILE:-/dev/null}"
+    exit 1
+}
+
+pick_binary() {
+    case "$(uname -m)" in
+        x86_64|amd64) BIN="${APP_DIR}/bin/juhe-pan-search-linux-amd64" ;;
+        aarch64|arm64) BIN="${APP_DIR}/bin/juhe-pan-search-linux-arm64" ;;
+        *) BIN="" ;;
+    esac
+    if [ -z "$BIN" ] || [ ! -f "$BIN" ]; then
+        return 1
+    fi
+    chmod +x "$BIN" 2>/dev/null || true
+    [ -x "$BIN" ]
+}
+
+check_pid() {
+    [ -f "$PID_FILE" ] || return 1
+    local pid
+    pid="$(head -n 1 "$PID_FILE" 2>/dev/null | tr -d '[:space:]')"
+    [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null
+}
+
+port_in_use() {
+    if command -v ss >/dev/null 2>&1; then
+        ss -ltnH 2>/dev/null | awk '{print $4}' | grep -Eq "[:.]${PORT}$" && return 0
+        return 1
+    fi
+    if (exec 3<>"/dev/tcp/127.0.0.1/${PORT}") 2>/dev/null; then
+        exec 3>&- 2>/dev/null || true
+        return 0
+    fi
+    return 1
+}
+
+health_ok() {
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsS --max-time 2 "http://127.0.0.1:${PORT}/api/v1/health" >/dev/null 2>&1
+        return $?
+    fi
+    if (exec 3<>"/dev/tcp/127.0.0.1/${PORT}") 2>/dev/null; then
+        exec 3>&- 2>/dev/null || true
+        return 0
+    fi
+    return 1
+}
+
+stop_app() {
+    if [ -f "$PID_FILE" ]; then
+        local pid
+        pid="$(head -n 1 "$PID_FILE" 2>/dev/null | tr -d '[:space:]')"
+        if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+            log "停止聚合网盘搜索（pid ${pid}）"
+            kill -TERM "$pid" 2>/dev/null || true
+            local count=0
+            while kill -0 "$pid" 2>/dev/null && [ $count -lt 10 ]; do
+                sleep 1
+                count=$((count + 1))
+            done
+            if kill -0 "$pid" 2>/dev/null; then
+                log "进程未在 10 秒内退出，强制结束（pid ${pid}）"
+                kill -KILL "$pid" 2>/dev/null || true
+                sleep 1
+            fi
+        fi
+        rm -f "$PID_FILE"
+    fi
+    # pid 文件丢失或与进程对不上时，按安装路径兜底清理，避免旧实例占着端口
+    if command -v pkill >/dev/null 2>&1 && [ -n "$APP_DIR" ]; then
+        pkill -TERM -f "${APP_DIR}/bin/juhe-pan-search-linux" 2>/dev/null || true
+    fi
+    return 0
+}
+
+start_app() {
+    if check_pid; then
+        return 0
+    fi
+    rm -f "$PID_FILE"
+    if ! pick_binary; then
+        fail "应用运行文件缺失或与当前系统架构不匹配（$(uname -m)），请重新安装应用。"
+    fi
+    if port_in_use; then
+        fail "启动失败：端口 ${PORT} 已被占用。请先停止占用该端口的程序，或修改端口后重试。"
+    fi
+
+    # 已有的数据库、WAL 文件收紧权限（新建文件已由 umask 077 保证 600）
+    chmod 600 "${DATA_DIR}"/juhe.db* 2>/dev/null || true
+
+    log "启动聚合网盘搜索 ${TRIM_APPVER:-}：${LISTEN_HOST}:${PORT}（数据目录 ${DATA_DIR}）"
+    HOST="${LISTEN_HOST}" \
+        PORT="${PORT}" \
+        DATA_DIR="${DATA_DIR}" \
+        DB_PATH="${DATA_DIR}/juhe.db" \
+        CACHE_DIR="${DATA_DIR}/cache" \
+        nohup "$BIN" >> "$LOG_FILE" 2>&1 &
+    echo $! > "$PID_FILE"
+
+    local i=0
+    while [ $i -lt 20 ]; do
+        if ! check_pid; then
+            break
+        fi
+        if health_ok; then
+            log "聚合网盘搜索已就绪：http://${LISTEN_HOST}:${PORT}"
+            return 0
+        fi
+        sleep 1
+        i=$((i + 1))
+    done
+    if check_pid; then
+        # 进程仍在运行但健康检查暂时没通过（首次建库、慢盘等），交给应用继续初始化
+        log "进程已启动，服务仍在初始化（页面稍后可访问）。"
+        return 0
+    fi
+    log "启动失败，最近日志："
+    tail -n 20 "$LOG_FILE" >> "${TRIM_TEMP_LOGFILE:-/dev/null}" 2>/dev/null || true
+    rm -f "$PID_FILE"
+    exit 1
+}
+
+case "$1" in
+    start)
+        start_app
+        ;;
+    stop)
+        stop_app
+        ;;
+    status)
+        if check_pid; then
+            exit 0
+        fi
+        exit 3
+        ;;
+    *)
+        echo "Unknown command: $1" > "${TRIM_TEMP_LOGFILE:-/dev/null}"
+        exit 1
+        ;;
+esac

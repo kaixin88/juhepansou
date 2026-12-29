@@ -1,0 +1,258 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --bg-app: #f6f7fb;
+    --bg-surface: rgba(255, 255, 255, 0.86);
+    --bg-surface-solid: #ffffff;
+    --bg-subtle: #eef1f8;
+    --border-subtle: rgba(15, 23, 42, 0.08);
+    --border-strong: rgba(15, 23, 42, 0.14);
+    --text-main: #0f172a;
+    --text-muted: #475569;
+    --text-faint: #64748b;
+  }
+
+  .dark {
+    --bg-app: #070b14;
+    --bg-surface: rgba(15, 23, 42, 0.72);
+    --bg-surface-solid: #0f172a;
+    --bg-subtle: #131c31;
+    --border-subtle: rgba(148, 163, 184, 0.14);
+    --border-strong: rgba(148, 163, 184, 0.24);
+    --text-main: #f1f5f9;
+    --text-muted: #94a3b8;
+    --text-faint: #64748b;
+  }
+
+  html,
+  body {
+    background-color: var(--bg-app);
+    color: var(--text-main);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    scroll-behavior: smooth;
+    overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #app {
+    min-height: 100vh;
+  }
+
+  /* Subtle modern mesh background */
+  body {
+    background-image:
+      radial-gradient(ellipse 70% 45% at 12% -5%, rgba(99, 102, 241, 0.14), transparent 60%),
+      radial-gradient(ellipse 55% 40% at 90% 0%, rgba(6, 182, 212, 0.11), transparent 55%),
+      radial-gradient(ellipse 50% 40% at 55% 110%, rgba(168, 85, 247, 0.08), transparent 60%);
+    background-attachment: fixed;
+    min-height: 100vh;
+  }
+}
+
+@layer components {
+  .glass-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -12px rgba(15, 23, 42, 0.08);
+  }
+  .dark .glass-card {
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 12px 32px -12px rgba(0, 0, 0, 0.45);
+  }
+
+  .glass-panel {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+  }
+
+  .input-base {
+    width: 100%;
+    border-radius: 0.75rem;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-surface-solid);
+    color: var(--text-main);
+    padding: 0.55rem 0.8rem;
+    font-size: 0.875rem;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .input-base:focus {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.16);
+  }
+  .input-base::placeholder {
+    color: var(--text-faint);
+  }
+
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    border-radius: 0.75rem;
+    padding: 0.55rem 0.95rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #fff;
+    background: linear-gradient(135deg, #4f46e5 0%, #6366f1 50%, #0891b2 100%);
+    box-shadow: 0 6px 18px -6px rgba(79, 70, 229, 0.45);
+    transition: transform 0.12s, filter 0.15s, opacity 0.15s;
+    cursor: pointer;
+  }
+  .btn-primary:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+  .btn-primary:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .btn-primary:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    border-radius: 0.7rem;
+    padding: 0.42rem 0.75rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--text-main);
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-subtle);
+    transition: background 0.15s, border-color 0.15s;
+    cursor: pointer;
+  }
+  .btn-secondary:hover:not(:disabled) {
+    border-color: var(--border-strong);
+    filter: brightness(1.03);
+  }
+  .btn-secondary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    border-radius: 0.6rem;
+    padding: 0.35rem 0.55rem;
+    font-size: 0.8125rem;
+    color: var(--text-muted);
+    transition: background 0.15s, color 0.15s;
+    cursor: pointer;
+  }
+  .btn-ghost:hover {
+    background: var(--bg-subtle);
+    color: var(--text-main);
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    border-radius: 9999px;
+    padding: 0.25rem 0.65rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface-solid);
+    color: var(--text-muted);
+    transition: all 0.15s;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .chip:hover {
+    border-color: var(--border-strong);
+    color: var(--text-main);
+  }
+  .chip-active {
+    background: linear-gradient(135deg, rgba(79, 70, 229, 0.12), rgba(6, 182, 212, 0.12));
+    border-color: rgba(99, 102, 241, 0.5);
+    color: #4f46e5;
+    font-weight: 600;
+  }
+  .dark .chip-active {
+    color: #a5b4fc;
+    background: rgba(99, 102, 241, 0.18);
+  }
+}
+
+/* Hide scrollbars on horizontal chip rows while keeping swipe scrolling */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Mobile: keep inputs at 16px so iOS Safari does not zoom the page on focus */
+@media (max-width: 640px) {
+  .input-base,
+  input[type="search"],
+  input[type="text"],
+  input[type="url"],
+  input[type="password"],
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  .btn-primary,
+  .btn-secondary {
+    min-height: 36px;
+  }
+}
+
+/* Custom sleek scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.28);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.45);
+}
+
+/* Smooth progress shimmer */
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+.animate-shimmer {
+  animation: shimmer 1.25s ease-in-out infinite;
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.card-enter {
+  animation: fadeSlideUp 0.22s ease-out both;
+}

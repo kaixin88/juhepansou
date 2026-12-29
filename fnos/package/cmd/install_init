@@ -1,0 +1,12 @@
+#!/bin/bash
+# 安装前检查：确认当前系统架构受支持（安装包内含 amd64 与 arm64 两份程序文件）。
+
+case "$(uname -m)" in
+    x86_64|amd64|aarch64|arm64)
+        exit 0
+        ;;
+    *)
+        echo "当前系统架构（$(uname -m)）暂不支持，请在 x86_64 或 ARM64 设备上安装。" > "${TRIM_TEMP_LOGFILE:-/dev/null}"
+        exit 1
+        ;;
+esac

@@ -1,0 +1,15 @@
+#!/bin/bash
+# 卸载前：停掉后台进程；不删除用户的数据库、API Key 与收藏。
+
+APP_DIR="${TRIM_APPDEST}"
+PID_FILE="${TRIM_PKGVAR}/server.pid"
+
+if [ -f "$PID_FILE" ]; then
+    pid="$(head -n 1 "$PID_FILE" 2>/dev/null | tr -d '[:space:]')"
+    [ -n "$pid" ] && kill -TERM "$pid" 2>/dev/null || true
+    rm -f "$PID_FILE"
+fi
+if command -v pkill >/dev/null 2>&1 && [ -n "$APP_DIR" ]; then
+    pkill -TERM -f "${APP_DIR}/bin/juhe-pan-search-linux" 2>/dev/null || true
+fi
+exit 0
