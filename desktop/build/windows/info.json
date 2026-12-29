@@ -6,14 +6,14 @@
   "info": {
     "0409": {
       "CompanyName": "kaixin88",
-      "FileDescription": "聚合网盘搜索",
+      "FileDescription": "聚合网盘搜索 v1.1.0 固定版",
       "FileVersion": "1.1.0.0",
       "InternalName": "juhepansou",
       "LegalCopyright": "Copyright (c) 2026 kaixin88",
       "OriginalFilename": "juhepansou.exe",
-      "ProductName": "聚合网盘搜索",
+      "ProductName": "聚合网盘搜索 固定版",
       "ProductVersion": "1.1.0",
-      "Comments": "多平台聚合网盘搜索桌面版"
+      "Comments": "v1.1.0 固定版（无在线更新 / 无云端搜索源）"
     }
   }
 }
