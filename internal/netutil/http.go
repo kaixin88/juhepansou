@@ -60,12 +60,80 @@ func NewHTTPClient(proxyURL string, timeout time.Duration) *http.Client {
 	}
 }
 
+// NewHTTPClientWithFallback builds a direct-first HTTP client that transparently
+// retries with proxyURL when the direct attempt fails at the transport layer.
+// Domestic cloud-drive probes work best direct while a configured proxy stays
+// available as a fallback for networks that cannot reach them directly.
+func NewHTTPClientWithFallback(proxyURL string, timeout time.Duration) *http.Client {
+	direct := NewHTTPClient("", timeout)
+	if strings.TrimSpace(proxyURL) == "" {
+		return direct
+	}
+	via := NewHTTPClient(proxyURL, timeout)
+	return withFallbackClient(direct, via)
+}
+
+func withFallbackClient(primary, fallback *http.Client) *http.Client {
+	return &http.Client{
+		Transport: &fallbackTransport{
+			primary:  primary.Transport,
+			fallback: fallback.Transport,
+		},
+		CheckRedirect: primary.CheckRedirect,
+		Jar:           primary.Jar,
+		Timeout:       primary.Timeout,
+	}
+}
+
+type fallbackTransport struct {
+	primary  http.RoundTripper
+	fallback http.RoundTripper
+}
+
+func (t *fallbackTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	resp, err := t.primary.RoundTrip(req)
+	if err == nil || t.fallback == nil || req.Context().Err() != nil {
+		return resp, err
+	}
+	retry := req.Clone(req.Context())
+	if req.Body != nil {
+		if req.GetBody == nil {
+			return nil, err
+		}
+		body, bodyErr := req.GetBody()
+		if bodyErr != nil {
+			return nil, err
+		}
+		retry.Body = body
+	}
+	resp2, err2 := t.fallback.RoundTrip(retry)
+	if err2 != nil {
+		return nil, err
+	}
+	return resp2, nil
+}
+
 // NewProbeClient builds an HTTP client for probing user-supplied links. It
 // refuses to connect to loopback, private, link-local and other non-public
 // addresses so a crafted link cannot make the server reach its own LAN.
 // When a proxy is configured the proxy performs the dialing and the check
 // cannot apply; proxies are operator-configured and therefore trusted.
 func NewProbeClient(proxyURL string, timeout time.Duration) *http.Client {
+	return newProbeHTTPClient(proxyURL, timeout)
+}
+
+// NewProbeClientWithFallback is NewProbeClient with direct-first, proxy-fallback
+// transport behaviour. Both legs enforce the same public-address probe guard.
+func NewProbeClientWithFallback(proxyURL string, timeout time.Duration) *http.Client {
+	direct := newProbeHTTPClient("", timeout)
+	if strings.TrimSpace(proxyURL) == "" {
+		return direct
+	}
+	via := newProbeHTTPClient(proxyURL, timeout)
+	return withFallbackClient(direct, via)
+}
+
+func newProbeHTTPClient(proxyURL string, timeout time.Duration) *http.Client {
 	c := NewHTTPClient(proxyURL, timeout)
 	if tr, ok := c.Transport.(*http.Transport); ok && tr.DialContext != nil {
 		base := tr.DialContext

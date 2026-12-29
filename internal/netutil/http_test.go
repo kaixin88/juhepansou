@@ -1,10 +1,52 @@
 package netutil
 
 import (
+	"errors"
+	"io"
+	"net/http"
+	"strings"
 	"testing"
 
 	"juhe-pan-search/internal/model"
 )
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestFallbackTransportRetriesWithBody(t *testing.T) {
+	primaryErr := errors.New("primary unavailable")
+	primaryCalls, fallbackCalls := 0, 0
+	primary := roundTripFunc(func(*http.Request) (*http.Response, error) {
+		primaryCalls++
+		return nil, primaryErr
+	})
+	var gotBody string
+	fallback := roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		fallbackCalls++
+		b, err := io.ReadAll(req.Body)
+		if err != nil {
+			t.Fatalf("read replay body: %v", err)
+		}
+		gotBody = string(b)
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     make(http.Header),
+			Body:       io.NopCloser(strings.NewReader("ok")),
+			Request:    req,
+		}, nil
+	})
+	tr := &fallbackTransport{primary: primary, fallback: fallback}
+	req, _ := http.NewRequest(http.MethodPost, "https://example.com/probe", strings.NewReader("payload"))
+	resp, err := tr.RoundTrip(req)
+	if err != nil {
+		t.Fatalf("unexpected fallback error: %v", err)
+	}
+	defer resp.Body.Close()
+	if primaryCalls != 1 || fallbackCalls != 1 || gotBody != "payload" {
+		t.Fatalf("unexpected fallback state: primary=%d fallback=%d body=%q", primaryCalls, fallbackCalls, gotBody)
+	}
+}
 
 func TestParseShareURLTianyiCodeIsNotPasscode(t *testing.T) {
 	p := ParseShareURL("https://cloud.189.cn/web/share?code=Ab12Cd34")

@@ -282,7 +282,7 @@ curl -N -H "X-API-Key: ag_xxx" -H "Accept: text/event-stream" \
 | `DB_PATH` | `<DATA_DIR>/juhe.db` | 数据库文件路径 |
 | `CACHE_DIR` | `<DATA_DIR>/cache` | 缓存目录（兼容保留） |
 | `API_KEY` | 空 | 可选固定一个访问密钥；留空会自动生成，登录后在页面查看 |
-| `PROXY_URL` | 空 | 全局出口代理（HTTP / SOCKS5），也可使用 `HTTP_PROXY` / `SOCKS5_PROXY` |
+| `PROXY_URL` | 空 | 全局出口代理（HTTP / SOCKS5）；服务端也可使用 `HTTP_PROXY` / `SOCKS5_PROXY`，桌面版仅使用应用内设置或 `PROXY_URL` / `SOCKS5_PROXY`（不继承系统 `HTTP_PROXY`） |
 | `SEARCH_TIMEOUT_MS` | `20000` | 单次搜索超时（毫秒） |
 | `CORS_ORIGINS` | `*` | 允许的跨域来源，公网部署建议改为自己的前端域名 |
 | `TRUST_PROXY` | `false` | 位于可信反向代理之后时设为 `true`，用于识别真实客户端 IP 与 HTTPS |
@@ -291,7 +291,7 @@ curl -N -H "X-API-Key: ag_xxx" -H "Accept: text/event-stream" \
 
 > 网络开关说明：默认只监听 IPv4 的 `0.0.0.0`。如需 IPv6 访问，登录后到「**设置 → 网络（可选）**」手动开启「允许 IPv6 访问」，页面会给出风险提示和二次确认；开启后立即生效，无需重启。
 >
-> 桌面版说明：Windows / macOS 桌面版只监听 `127.0.0.1`，默认优先使用固定端口 `8520`，被占用时回退到随机空闲端口；不支持修改为局域网或公网监听，界面中也不显示 IPv6 开关。桌面版默认无需管理密码。数据目录默认在 Windows 的 `%APPDATA%\JuhePanSearch` 和 macOS 的 `~/Library/Application Support/JuhePanSearch`，仍可用 `DATA_DIR`、`DB_PATH`、`CACHE_DIR` 环境变量覆盖，运行日志在数据目录的 `desktop.log`。
+> 桌面版说明：Windows / macOS 桌面版只监听 `127.0.0.1`，默认优先使用固定端口 `8520`，被占用时回退到随机空闲端口；不支持修改为局域网或公网监听，界面中也不显示 IPv6 开关。桌面版默认无需管理密码。数据目录默认在 Windows 的 `%APPDATA%\JuhePanSearch` 和 macOS 的 `~/Library/Application Support/JuhePanSearch`，仍可用 `DATA_DIR`、`DB_PATH`、`CACHE_DIR` 环境变量覆盖，运行日志在数据目录的 `desktop.log`。桌面版不会隐式继承系统的 `HTTP_PROXY` / `HTTPS_PROXY`，代理请在应用「设置」中填写；链接检测与 99盘 搜索优先直连，失败时自动回退到已配置的代理。
 
 ## 常见问题
 

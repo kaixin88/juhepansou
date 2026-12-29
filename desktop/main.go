@@ -40,7 +40,7 @@ import (
 
 // appVersion must be kept in sync with desktop/wails.json info.productVersion,
 // desktop/build/windows/info.json and release tags (Wails CLI does not forward -ldflags -X).
-var appVersion = "1.0.4"
+var appVersion = "1.0.5"
 
 // defaultDesktopPort is a stable loopback port so an AI assistant's MCP
 // configuration survives app restarts. If it is already occupied on this
@@ -271,6 +271,15 @@ func (a *DesktopApp) assetHandler() http.Handler {
 
 func desktopConfig() (config.Config, string, error) {
 	cfg := config.Load()
+	// Desktop editions must not silently inherit HTTP_PROXY/HTTPS_PROXY from the
+	// user's shell or developer tooling: those variables commonly point at a
+	// proxy that only handles foreign sites and breaks domestic cloud-drive
+	// verification. Only explicit app settings, PROXY_URL or SOCKS5_PROXY are used.
+	explicitProxy := strings.TrimSpace(os.Getenv("PROXY_URL"))
+	if explicitProxy == "" {
+		explicitProxy = strings.TrimSpace(os.Getenv("SOCKS5_PROXY"))
+	}
+	cfg.HTTPProxy = explicitProxy
 	dataDir := strings.TrimSpace(os.Getenv("DATA_DIR"))
 	if dataDir == "" {
 		base, err := os.UserConfigDir()

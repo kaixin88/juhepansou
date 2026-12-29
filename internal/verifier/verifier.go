@@ -27,7 +27,6 @@ const (
 	ttlValid   = 24 * time.Hour
 	ttlPwd     = 12 * time.Hour
 	ttlInvalid = 6 * time.Hour
-	ttlUnknown = 30 * time.Minute
 )
 
 type platLimiter struct {
@@ -263,7 +262,7 @@ type verifyCall struct {
 func NewEngine(st *store.Store, proxyURL string, enabled bool) *Engine {
 	e := &Engine{
 		store:    st,
-		client:   netutil.NewProbeClient(proxyURL, 7*time.Second),
+		client:   netutil.NewProbeClientWithFallback(proxyURL, 7*time.Second),
 		enabled:  enabled,
 		limiters: make(map[string]*platLimiter),
 		inflight: make(map[string]*verifyCall),
@@ -291,7 +290,7 @@ func NewEngine(st *store.Store, proxyURL string, enabled bool) *Engine {
 func (e *Engine) UpdateConfig(proxyURL string, enabled bool) {
 	e.mu.Lock()
 	e.enabled = enabled
-	e.client = netutil.NewProbeClient(proxyURL, 7*time.Second)
+	e.client = netutil.NewProbeClientWithFallback(proxyURL, 7*time.Second)
 	e.mu.Unlock()
 }
 
@@ -321,12 +320,17 @@ func (e *Engine) VerifyLink(ctx context.Context, link model.ResourceLink, force 
 	key := linkCacheKey(link)
 
 	if !force && e.store != nil {
-		if cached, ok := e.store.GetVerifyCache(key); ok && !(cached.UpdatedAt == "" && supportsContentUpdatedAt(link.Platform)) {
-			link.Status = cached.Status
-			link.StatusMsg = cached.StatusMsg
-			link.CheckedAt = cached.CheckedAt.Format(time.RFC3339)
-			link.UpdatedAt = cached.UpdatedAt
-			return link
+		if cached, ok := e.store.GetVerifyCache(key); ok {
+			// "unknown" is a transient network/risk-control outcome, not a link
+			// verdict. Never reuse it: a single bad proxy or network blip would
+			// otherwise hide every valid link for this query on later searches.
+			if cached.Status != model.StatusUnknown && !(cached.UpdatedAt == "" && supportsContentUpdatedAt(link.Platform)) {
+				link.Status = cached.Status
+				link.StatusMsg = cached.StatusMsg
+				link.CheckedAt = cached.CheckedAt.Format(time.RFC3339)
+				link.UpdatedAt = cached.UpdatedAt
+				return link
+			}
 		}
 	}
 
@@ -373,7 +377,7 @@ func (e *Engine) VerifyLink(ctx context.Context, link model.ResourceLink, force 
 		link.UpdatedAt = info.UpdatedAt
 	}
 
-	ttl := ttlUnknown
+	ttl := time.Duration(0)
 	switch status {
 	case model.StatusValid:
 		ttl = ttlValid
@@ -382,7 +386,7 @@ func (e *Engine) VerifyLink(ctx context.Context, link model.ResourceLink, force 
 	case model.StatusInvalid:
 		ttl = ttlInvalid
 	}
-	if e.store != nil {
+	if e.store != nil && ttl > 0 {
 		_ = e.store.PutVerifyCache(store.VerifyCacheEntry{
 			LinkKey:   key,
 			Platform:  link.Platform,

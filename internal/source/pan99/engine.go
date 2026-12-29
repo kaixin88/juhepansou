@@ -118,7 +118,7 @@ func NewEngine(st *store.Store, cfg Config) *Engine {
 		baseURL:  baseURL,
 		timeout:  timeout,
 		proxyURL: strings.TrimSpace(cfg.ProxyURL),
-		client:   netutil.NewHTTPClient(cfg.ProxyURL, timeout),
+		client:   netutil.NewHTTPClientWithFallback(cfg.ProxyURL, timeout),
 		memCache: make(map[string]cachedResult),
 		limiter:  newRateLimiter(time.Now()),
 		inflight: make(map[string]*inflightCall),
@@ -136,7 +136,7 @@ func (e *Engine) UpdateConfig(cfg Config) {
 	e.timeout = timeout
 	if proxy != e.proxyURL || timeoutChanged(e.client, timeout) {
 		e.proxyURL = proxy
-		e.client = netutil.NewHTTPClient(proxy, timeout)
+		e.client = netutil.NewHTTPClientWithFallback(proxy, timeout)
 	}
 }
 
