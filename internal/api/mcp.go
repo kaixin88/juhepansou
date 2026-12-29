@@ -82,7 +82,7 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 			},
 			"serverInfo": map[string]any{
 				"name":    "juhe-pan-search",
-				"version": "1.0.3",
+				"version": "1.0.4",
 			},
 		})
 	case "ping":
@@ -97,7 +97,7 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 						"type": "object",
 						"properties": map[string]any{
 							"q":          map[string]any{"type": "string", "description": "搜索关键词"},
-							"platform":   map[string]any{"type": "string", "description": "可选网盘过滤: quark/baidu/uc/139/aliyun/115/123/tianyi/xunlei/pikpak/magnet"},
+							"platform":   map[string]any{"type": "string", "description": "可选网盘过滤: quark/baidu/uc/139/aliyun/115/123/tianyi/xunlei/pikpak"},
 							"page_size":  map[string]any{"type": "integer", "description": "返回条数，默认 10"},
 							"only_valid": map[string]any{"type": "boolean", "description": "是否仅返回有效/带码资源"},
 						},

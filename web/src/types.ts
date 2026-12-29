@@ -216,7 +216,6 @@ export const PLATFORMS: PlatformMeta[] = [
   { id: 'tianyi', label: '天翼云盘', short: '天翼', bg: 'bg-red-500/15', text: 'text-red-600 dark:text-red-300', dot: '#ef4444' },
   { id: 'xunlei', label: '迅雷云盘', short: '迅雷', bg: 'bg-indigo-500/15', text: 'text-indigo-600 dark:text-indigo-300', dot: '#6366f1' },
   { id: 'pikpak', label: 'PikPak', short: 'PikPak', bg: 'bg-teal-500/15', text: 'text-teal-600 dark:text-teal-300', dot: '#14b8a6' },
-  { id: 'magnet', label: '磁力链接', short: '磁力', bg: 'bg-amber-500/15', text: 'text-amber-600 dark:text-amber-300', dot: '#f59e0b' },
   { id: 'direct', label: '直链', short: '直链', bg: 'bg-slate-500/15', text: 'text-slate-600 dark:text-slate-300', dot: '#64748b' },
   { id: 'other', label: '其他', short: '其他', bg: 'bg-zinc-500/15', text: 'text-zinc-600 dark:text-zinc-300', dot: '#71717a' },
 ]

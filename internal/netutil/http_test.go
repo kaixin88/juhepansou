@@ -19,6 +19,19 @@ func TestParseShareURLTianyiCodeIsNotPasscode(t *testing.T) {
 	}
 }
 
+func TestParseShareURLRejectsMagnet(t *testing.T) {
+	p := ParseShareURL("magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567")
+	if p.Platform != "" || p.ShareID != "" || p.URL != "" {
+		t.Fatalf("magnet link must not be parsed as a share link: %+v", p)
+	}
+	if !IsMagnetURL(" MAGNET:?xt=urn:btih:abc ") || IsMagnetURL("https://pan.quark.cn/s/abc") {
+		t.Fatalf("magnet URL detection failed")
+	}
+	if !IsMagnetLabel("磁力链接") || !IsMagnetLabel("bt") || IsMagnetLabel("quark") {
+		t.Fatalf("magnet label detection failed")
+	}
+}
+
 func TestParseShareURLKeepsBaiduPwd(t *testing.T) {
 	p := ParseShareURL("https://pan.baidu.com/s/1kDYhVRLSh0gtEXGJpbZtWQ?pwd=yyds")
 	if p.Platform != model.PlatformBaidu || p.ShareID != "kDYhVRLSh0gtEXGJpbZtWQ" {

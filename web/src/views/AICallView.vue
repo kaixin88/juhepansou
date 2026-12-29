@@ -122,7 +122,7 @@ const aiPrompt = computed(() => {
   return `你现在连接了「聚合网盘搜索」的 MCP 服务（地址：${base}/mcp，请求头 X-API-Key: ${key}）。
 
 请严格按以下方法调用，并对结果做检验优选：
-1. 搜索资源：调用 search_resources，参数 q 填资源关键词；platform 可选填写平台（如 quark/baidu/aliyun/uc/123/115/tianyi/xunlei/139/pikpak/magnet），only_valid 默认 true，page_size 按需填写（默认 10）。一次搜索会聚合多个来源并自动去重。
+1. 搜索资源：调用 search_resources，参数 q 填资源关键词；platform 可选填写平台（如 quark/baidu/aliyun/uc/123/115/tianyi/xunlei/139/pikpak），only_valid 默认 true，page_size 按需填写（默认 10）。一次搜索会聚合多个来源并自动去重。
 2. 检验优选：不要直接照抄原始搜索结果。先用 verify_links 批量复核候选链接当前是否有效；必要时调用 get_item 获取资源详情、提取码和全部平台链接。只推荐复核后仍有效的链接，不推荐已失效或无法确认的结果。
 3. 优选规则：优先推荐 有效、带提取码可直接打开、标题与需求最匹配、平台较完整、更新时间较新的结果；同一资源有多个平台时，给出最推荐的 1-3 个并说明理由；剔除重复、无关、纯广告和失效项。
 4. 输出格式：按「标题 / 平台 / 有效性 / 提取码 / 分享链接 / 推荐理由」逐条列出，简洁清晰；不要编造链接、提取码或检测结果。

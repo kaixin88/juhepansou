@@ -9,7 +9,7 @@ import (
 )
 
 var (
-	reAnyShareLink = regexp.MustCompile(`(?i)(https?://(?:pan\.quark\.cn/s/[a-zA-Z0-9]+|drive\.uc\.cn/s/[a-zA-Z0-9]+|pan\.baidu\.com/(?:s/1?[a-zA-Z0-9_-]+|share/init\?surl=[a-zA-Z0-9_-]+)(?:\?pwd=[a-zA-Z0-9]{3,8})?|(?:yun|caiyun)\.139\.com/(?:shareweb/#/w/i/|m/i\?|link/w/i/)[a-zA-Z0-9]+|(?:www\.)?(?:aliyundrive\.com|alipan\.com)/s/[a-zA-Z0-9]+|(?:115\.com|115cdn\.com|anxia\.com)/s/[a-zA-Z0-9]+|(?:www\.)?(?:123pan\.com|123pan\.cn|123684\.com|123865\.com|123912\.com|123592\.com)/s/[a-zA-Z0-9-]+|cloud\.189\.cn/(?:t/|web/share\?code=)[a-zA-Z0-9]+|pan\.xunlei\.com/s/[a-zA-Z0-9_-]+|mypikpak\.com/s/[a-zA-Z0-9_-]+)|magnet:\?xt=urn:btih:[a-zA-Z0-9]{32,40})`)
+	reAnyShareLink = regexp.MustCompile(`(?i)https?://(?:pan\.quark\.cn/s/[a-zA-Z0-9]+|drive\.uc\.cn/s/[a-zA-Z0-9]+|pan\.baidu\.com/(?:s/1?[a-zA-Z0-9_-]+|share/init\?surl=[a-zA-Z0-9_-]+)(?:\?pwd=[a-zA-Z0-9]{3,8})?|(?:yun|caiyun)\.139\.com/(?:shareweb/#/w/i/|m/i\?|link/w/i/)[a-zA-Z0-9]+|(?:www\.)?(?:aliyundrive\.com|alipan\.com)/s/[a-zA-Z0-9]+|(?:115\.com|115cdn\.com|anxia\.com)/s/[a-zA-Z0-9]+|(?:www\.)?(?:123pan\.com|123pan\.cn|123684\.com|123865\.com|123912\.com|123592\.com)/s/[a-zA-Z0-9-]+|cloud\.189\.cn/(?:t/|web/share\?code=)[a-zA-Z0-9]+|pan\.xunlei\.com/s/[a-zA-Z0-9_-]+|mypikpak\.com/s/[a-zA-Z0-9_-]+)`)
 	rePwdNearby    = regexp.MustCompile(`(?i)(?:提取码|访问码|密码|口令|pwd|code)\s*[:：=]?\s*([a-zA-Z0-9]{4,8})`)
 	reHTMLTags     = regexp.MustCompile(`<[^>]+>`)
 	reSpaces       = regexp.MustCompile(`\s+`)
@@ -28,6 +28,9 @@ func ExtractLinksFromText(raw string, sourceID string) []model.ResourceLink {
 	var out []model.ResourceLink
 	for _, loc := range matches {
 		urlStr := strings.TrimSpace(raw[loc[0]:loc[1]])
+		if netutil.IsMagnetURL(urlStr) {
+			continue
+		}
 		parsed := netutil.ParseShareURL(urlStr)
 		if parsed.ShareID == "" {
 			continue

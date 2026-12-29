@@ -49,7 +49,7 @@ func BuildOpenAPISpec(serverURL string) map[string]any {
 						{"name": "q", "in": "query", "required": false, "schema": map[string]any{"type": "string"}, "description": "搜索关键词；为空时返回最新收录"},
 						{"name": "page", "in": "query", "schema": map[string]any{"type": "integer", "default": 1}},
 						{"name": "page_size", "in": "query", "schema": map[string]any{"type": "integer", "default": 20}},
-						{"name": "platform", "in": "query", "schema": map[string]any{"type": "string"}, "description": "quark/baidu/uc/139/aliyun/115/123/tianyi/xunlei/pikpak/magnet/direct"},
+						{"name": "platform", "in": "query", "schema": map[string]any{"type": "string"}, "description": "quark/baidu/uc/139/aliyun/115/123/tianyi/xunlei/pikpak/direct"},
 						{"name": "category", "in": "query", "schema": map[string]any{"type": "string"}},
 						{"name": "sort", "in": "query", "schema": map[string]any{"type": "string", "enum": []string{"relevance", "updated"}}},
 						{"name": "only_valid", "in": "query", "schema": map[string]any{"type": "boolean"}},

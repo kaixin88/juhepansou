@@ -23,7 +23,6 @@ const (
 	PlatformTianyi = "tianyi"
 	PlatformXunlei = "xunlei"
 	PlatformPikPak = "pikpak"
-	PlatformMagnet = "magnet"
 	PlatformDirect = "direct"
 	PlatformOther  = "other"
 )
@@ -40,7 +39,6 @@ var AllPlatforms = []string{
 	PlatformTianyi,
 	PlatformXunlei,
 	PlatformPikPak,
-	PlatformMagnet,
 	PlatformDirect,
 	PlatformOther,
 }
@@ -276,9 +274,9 @@ type AppSettings struct {
 	AutoSubCheckEnabled  bool   `json:"auto_sub_check_enabled"`
 	// ListenIPv6 controls whether the HTTP server also binds an IPv6 listener.
 	// Off by default so the service is not exposed on public IPv6 addresses.
-	ListenIPv6           bool   `json:"listen_ipv6"`
-	AdminPasswordEnabled bool   `json:"admin_password_enabled"`
-	MaxPanSouConcurrency int    `json:"max_pansou_concurrency"`
+	ListenIPv6           bool `json:"listen_ipv6"`
+	AdminPasswordEnabled bool `json:"admin_password_enabled"`
+	MaxPanSouConcurrency int  `json:"max_pansou_concurrency"`
 	// 99pan aggregate search API (replaces the retired static shard source).
 	Pan99Enabled   bool   `json:"pan99_enabled"`
 	Pan99BaseURL   string `json:"pan99_base_url"`

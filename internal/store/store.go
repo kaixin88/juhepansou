@@ -688,7 +688,9 @@ func (s *Store) ListLinkSubscriptions() ([]model.LinkSubscription, error) {
 	rows, err := s.db.Query(`SELECT id, title, url, platform, share_id, pwd, group_name, note, auto_check,
 		status, status_msg, last_checked_at, has_update, update_note, update_at, content_sig, content_summary,
 		created_at, updated_at
-		FROM link_subscriptions ORDER BY updated_at DESC`)
+		FROM link_subscriptions
+		WHERE platform <> 'magnet' AND lower(url) NOT LIKE 'magnet:%'
+		ORDER BY updated_at DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -781,7 +783,7 @@ func (s *Store) AckLinkSubscriptionUpdate(id string) error {
 // CountLinkUpdates returns how many bookmarks currently have unacknowledged updates.
 func (s *Store) CountLinkUpdates() int {
 	var n int
-	_ = s.db.QueryRow(`SELECT COUNT(1) FROM link_subscriptions WHERE has_update=1`).Scan(&n)
+	_ = s.db.QueryRow(`SELECT COUNT(1) FROM link_subscriptions WHERE has_update=1 AND platform <> 'magnet' AND lower(url) NOT LIKE 'magnet:%'`).Scan(&n)
 	return n
 }
 

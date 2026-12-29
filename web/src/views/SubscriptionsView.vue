@@ -116,8 +116,8 @@ async function saveLink() {
     showToast('请先粘贴网盘分享链接', 'warn')
     return
   }
-  if (!/^(https?:\/\/|magnet:)/i.test(url)) {
-    showToast('请输入以 http(s):// 或 magnet: 开头的分享链接', 'warn')
+  if (!/^https?:\/\//i.test(url)) {
+    showToast('请输入以 http(s):// 开头的网盘分享链接', 'warn')
     return
   }
   saving.value = true

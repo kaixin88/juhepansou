@@ -7,6 +7,43 @@ import (
 	"juhe-pan-search/internal/model"
 )
 
+func TestMagnetLinksFilteredFromSearchResults(t *testing.T) {
+	agg := New(nil, nil, nil, 5)
+	results := []model.SourceResult{{
+		SourceID:   "pan99",
+		SourceType: model.SourceTypePan99,
+		Items: []model.UnifiedResource{
+			{
+				ID:       "mixed",
+				Title:    "测试资源合集",
+				RawScore: 80,
+				Sources:  []string{"pan99"},
+				Links: []model.ResourceLink{
+					{Platform: model.PlatformQuark, URL: "https://pan.quark.cn/s/keepme", ShareID: "keepme", Status: model.StatusValid},
+					{Platform: "magnet", URL: "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567", Status: model.StatusValid},
+				},
+			},
+			{
+				ID:       "magnet-only",
+				Title:    "测试资源磁力",
+				RawScore: 80,
+				Sources:  []string{"pan99"},
+				Links: []model.ResourceLink{
+					{Platform: "magnet", URL: "magnet:?xt=urn:btih:abcdef0123456789abcdef0123456789abcdef01", Status: model.StatusValid},
+				},
+			},
+		},
+	}}
+	resp := agg.mergeAndRank(results, model.SearchRequest{Query: "测试资源", Page: 1, PageSize: 10, VerifyMode: "none"}, "search", 5)
+	if len(resp.Items) != 1 {
+		t.Fatalf("expected only the non-magnet card, got %d", len(resp.Items))
+	}
+	item := resp.Items[0]
+	if len(item.Links) != 1 || item.Links[0].Platform != model.PlatformQuark {
+		t.Fatalf("magnet link was not filtered out: %+v", item.Links)
+	}
+}
+
 func TestMergeDedupAndOrder(t *testing.T) {
 	agg := New(nil, nil, nil, 5)
 	results := []model.SourceResult{

@@ -426,13 +426,11 @@ func normalizeLinkIdentity(link *model.ResourceLink) {
 	}
 }
 
+// probeWithoutLimiter verifies a single resource link anonymously.
 func (e *Engine) probeWithoutLimiter(ctx context.Context, client *http.Client, link model.ResourceLink) (string, string) {
-	// Magnet links have no central HTTP endpoint to verify anonymously.
-	if link.Platform == model.PlatformMagnet {
-		if strings.HasPrefix(strings.ToLower(link.URL), "magnet:?xt=urn:btih:") {
-			return model.StatusUnknown, "P2P 磁力格式有效，无中心验活"
-		}
-		return model.StatusInvalid, "磁力链接格式无效"
+	// Magnet links are not supported by the product at all.
+	if netutil.IsMagnetURL(link.URL) || strings.EqualFold(strings.TrimSpace(link.Platform), "magnet") {
+		return model.StatusInvalid, "不支持磁力链接"
 	}
 	if strings.TrimSpace(link.ShareID) == "" && strings.TrimSpace(link.URL) == "" {
 		return model.StatusInvalid, "链接为空"

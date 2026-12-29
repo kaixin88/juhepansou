@@ -306,7 +306,6 @@ export function openWithPasscode(url: string, pwd?: string, platform?: string): 
 
 export function detectPlatformFromURL(url: string): string {
   const u = (url || '').toLowerCase()
-  if (u.startsWith('magnet:')) return 'magnet'
   if (u.includes('pan.quark.cn')) return 'quark'
   if (u.includes('pan.baidu.com')) return 'baidu'
   if (u.includes('drive.uc.cn')) return 'uc'

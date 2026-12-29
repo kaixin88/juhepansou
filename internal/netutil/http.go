@@ -150,9 +150,21 @@ var (
 	reTianyi   = regexp.MustCompile(`https?://cloud\.189\.cn/(?:t/|web/share\?code=)([a-zA-Z0-9]+)`)
 	reXunlei   = regexp.MustCompile(`https?://pan\.xunlei\.com/s/([a-zA-Z0-9_-]+)`)
 	rePikPak   = regexp.MustCompile(`https?://mypikpak\.com/s/([a-zA-Z0-9_-]+)`)
-	reMagnet   = regexp.MustCompile(`(?i)magnet:\?xt=urn:btih:([a-zA-Z0-9]{32,40})`)
 	rePwdParam = regexp.MustCompile(`(?:[?&](?:pwd|password|code)=)([a-zA-Z0-9]{3,8})`)
 )
+
+// IsMagnetURL reports whether raw is a magnet link. Magnet links are not
+// supported as search results or bookmarks.
+func IsMagnetURL(raw string) bool {
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(raw)), "magnet:")
+}
+
+// IsMagnetLabel reports whether an upstream platform/type label describes a
+// magnet (BT) resource rather than a cloud drive.
+func IsMagnetLabel(label string) bool {
+	s := strings.ToLower(strings.TrimSpace(label))
+	return s == "magnet" || s == "bt" || strings.Contains(s, "磁力") || strings.Contains(s, "btih")
+}
 
 // ParseShareURL detects cloud drive platform, canonical share ID, and inline pwd.
 func ParseShareURL(rawURL string) ParsedShare {
@@ -160,15 +172,15 @@ func ParseShareURL(rawURL string) ParsedShare {
 	if u == "" {
 		return ParsedShare{Platform: model.PlatformOther, URL: u}
 	}
+	if IsMagnetURL(u) {
+		return ParsedShare{}
+	}
 	pwd := ""
 	if m := rePwdParam.FindStringSubmatch(u); len(m) >= 2 {
 		pwd = m[1]
 	}
 
 	switch {
-	case reMagnet.MatchString(u):
-		m := reMagnet.FindStringSubmatch(u)
-		return ParsedShare{Platform: model.PlatformMagnet, ShareID: strings.ToLower(m[1]), URL: u}
 	case reQuark.MatchString(u):
 		m := reQuark.FindStringSubmatch(u)
 		clean := "https://pan.quark.cn/s/" + m[1]
@@ -255,8 +267,6 @@ func NormalizePlatform(p string) string {
 		return model.PlatformXunlei
 	case "pikpak":
 		return model.PlatformPikPak
-	case "magnet", "bt", "磁力", "磁力链接":
-		return model.PlatformMagnet
 	case "direct", "直链":
 		return model.PlatformDirect
 	default:

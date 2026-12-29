@@ -36,6 +36,9 @@ func NewManager(st *store.Store, agg *aggregator.Aggregator, ver *verifier.Engin
 
 // AddOrUpdateLink creates/updates a share link subscription and normalizes its URL/platform.
 func (m *Manager) AddOrUpdateLink(ctx context.Context, input model.LinkSubscription, checkNow bool) (model.LinkSubscription, error) {
+	if netutil.IsMagnetURL(input.URL) {
+		return model.LinkSubscription{}, fmt.Errorf("暂不支持磁力链接，请粘贴网盘分享链接")
+	}
 	parsed := netutil.ParseShareURL(input.URL)
 	if parsed.URL == "" {
 		return model.LinkSubscription{}, fmt.Errorf("分享链接不能为空")
@@ -113,8 +116,6 @@ func defaultLinkTitle(platform string) string {
 		return "迅雷云盘分享资源"
 	case model.PlatformPikPak:
 		return "PikPak 分享资源"
-	case model.PlatformMagnet:
-		return "磁力链接分享资源"
 	default:
 		return "分享资源"
 	}

@@ -68,6 +68,9 @@ func convertShortLinks(short []struct {
 	var out []model.ResourceLink
 	seen := make(map[string]struct{})
 	for _, l := range short {
+		if netutil.IsMagnetURL(l.URL) || netutil.IsMagnetLabel(l.Type) {
+			continue
+		}
 		parsed := netutil.ParseShareURL(l.URL)
 		if parsed.ShareID == "" {
 			continue
@@ -292,6 +295,9 @@ func (p *melostPlugin) Search(ctx context.Context, client *http.Client, _ model.
 		if strings.TrimSpace(it.Link) == "" {
 			continue
 		}
+		if netutil.IsMagnetURL(it.Link) || netutil.IsMagnetLabel(it.DiskType) {
+			continue
+		}
 		parsed := netutil.ParseShareURL(it.Link)
 		if parsed.ShareID == "" {
 			continue
@@ -406,6 +412,9 @@ func (p *pansouPublicPlugin) Search(ctx context.Context, client *http.Client, cf
 				if uStr == "" {
 					continue
 				}
+				if netutil.IsMagnetURL(uStr) || netutil.IsMagnetLabel(platKey) {
+					continue
+				}
 				parsed := netutil.ParseShareURL(uStr)
 				if parsed.ShareID == "" {
 					continue
@@ -441,7 +450,7 @@ func (p *pansouPublicPlugin) Search(ctx context.Context, client *http.Client, cf
 					UpdatedAt:  strings.TrimSpace(entry.Datetime),
 					RawScore:   68,
 					BestStatus: model.StatusUnchecked,
-					From99Pan: false,
+					From99Pan:  false,
 					Platforms:  []string{plat},
 					Sources:    []string{cfg.ID},
 					Links: []model.ResourceLink{{

@@ -45,9 +45,9 @@ type Server struct {
 	agg           *aggregator.Aggregator
 	subs          *subscription.Manager
 	sessionSecret string
-	rateMu         sync.Mutex
-	rateMap        map[string]*ipWindow
-	mux            *http.ServeMux
+	rateMu        sync.Mutex
+	rateMap       map[string]*ipWindow
+	mux           *http.ServeMux
 	// ipv6Controller starts/stops the optional IPv6 listener when the
 	// listen_ipv6 setting changes. nil means the listener is not managed here.
 	ipv6Controller func(enabled bool) error
@@ -657,6 +657,9 @@ func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 		body.Links = body.Links[:20]
 	}
 	for i := range body.Links {
+		if netutil.IsMagnetURL(body.Links[i].URL) {
+			continue
+		}
 		p := netutil.ParseShareURL(body.Links[i].URL)
 		body.Links[i].Platform = p.Platform
 		body.Links[i].ShareID = p.ShareID

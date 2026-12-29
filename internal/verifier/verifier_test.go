@@ -7,21 +7,19 @@ import (
 	"juhe-pan-search/internal/model"
 )
 
-func TestMagnetValidation(t *testing.T) {
+func TestMagnetLinksAreRejected(t *testing.T) {
 	e := NewEngine(nil, "", true)
-	validMag := e.VerifyLink(context.Background(), model.ResourceLink{
-		Platform: model.PlatformMagnet,
-		URL:      "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567",
-	}, true)
-	if validMag.Status != model.StatusUnknown {
-		t.Fatalf("expected unknown for valid magnet (no central server), got %s", validMag.Status)
-	}
-	badMag := e.VerifyLink(context.Background(), model.ResourceLink{
-		Platform: model.PlatformMagnet,
-		URL:      "magnet:?broken",
-	}, true)
-	if badMag.Status != model.StatusInvalid {
-		t.Fatalf("expected invalid for malformed magnet, got %s", badMag.Status)
+	for _, raw := range []string{
+		"magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567",
+		"magnet:?broken",
+	} {
+		res := e.VerifyLink(context.Background(), model.ResourceLink{
+			Platform: "magnet",
+			URL:      raw,
+		}, true)
+		if res.Status != model.StatusInvalid {
+			t.Fatalf("expected invalid for magnet link %q, got %s", raw, res.Status)
+		}
 	}
 }
 

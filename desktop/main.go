@@ -40,7 +40,7 @@ import (
 
 // appVersion must be kept in sync with desktop/wails.json info.productVersion,
 // desktop/build/windows/info.json and release tags (Wails CLI does not forward -ldflags -X).
-var appVersion = "1.0.3"
+var appVersion = "1.0.4"
 
 // defaultDesktopPort is a stable loopback port so an AI assistant's MCP
 // configuration survives app restarts. If it is already occupied on this
@@ -56,15 +56,15 @@ type desktopInfo struct {
 type DesktopApp struct {
 	ctx context.Context
 
-	mu        sync.RWMutex
-	core      *appcore.App
-	apiSrv    *http.Server
-	apiLn     net.Listener
-	apiBase   string
-	dataDir   string
-	logFile   *os.File
-	closed    bool
-	initErr   error
+	mu      sync.RWMutex
+	core    *appcore.App
+	apiSrv  *http.Server
+	apiLn   net.Listener
+	apiBase string
+	dataDir string
+	logFile *os.File
+	closed  bool
+	initErr error
 }
 
 func (a *DesktopApp) startup(ctx context.Context) {
@@ -208,9 +208,9 @@ func (a *DesktopApp) OpenDataDir() error {
 	return cmd.Start()
 }
 
-// OpenExternalURL opens an allowed external link in the system browser/handler.
-// It is exposed to the desktop frontend so target="_blank" links and magnet
-// links leave the WebView instead of opening a blank embedded window.
+// OpenExternalURL opens an http(s) external link in the system browser.
+// It is exposed to the desktop frontend so target="_blank" links leave the
+// WebView instead of opening a blank embedded window.
 func (a *DesktopApp) OpenExternalURL(raw string) error {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -221,24 +221,11 @@ func (a *DesktopApp) OpenExternalURL(raw string) error {
 		return errors.New("链接格式无效")
 	}
 	scheme := strings.ToLower(u.Scheme)
-	switch scheme {
-	case "http", "https":
+	if (scheme == "http" || scheme == "https") && u.Host != "" {
 		wailsruntime.BrowserOpenURL(a.ctx, raw)
 		return nil
-	case "magnet":
-		var cmd *exec.Cmd
-		switch runtime.GOOS {
-		case "windows":
-			cmd = exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", raw)
-		case "darwin":
-			cmd = exec.Command("open", raw)
-		default:
-			return errors.New("当前平台不支持打开磁力链接")
-		}
-		return cmd.Start()
-	default:
-		return errors.New("不支持的链接类型")
 	}
+	return errors.New("不支持的链接类型")
 }
 
 // assetHandler serves the embedded SPA shell with a small desktop bootstrap

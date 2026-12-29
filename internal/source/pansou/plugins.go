@@ -136,7 +136,7 @@ func (p *tgPublicWebPlugin) Search(ctx context.Context, client *http.Client, cfg
 				Title:      title,
 				RawScore:   60,
 				BestStatus: model.StatusUnchecked,
-				From99Pan: false,
+				From99Pan:  false,
 				Platforms:  mapKeysSorted(platSet),
 				Sources:    []string{cfg.ID},
 				Links:      links,
@@ -189,6 +189,9 @@ func (p *externalPanSouAPIPlugin) Search(ctx context.Context, client *http.Clien
 					note, _ := entry["note"].(string)
 					pwd, _ := entry["password"].(string)
 					dt, _ := entry["datetime"].(string)
+					if netutil.IsMagnetURL(uStr) || netutil.IsMagnetLabel(platKey) {
+						continue
+					}
 					parsed := netutil.ParseShareURL(uStr)
 					if parsed.ShareID == "" {
 						continue
@@ -212,7 +215,7 @@ func (p *externalPanSouAPIPlugin) Search(ctx context.Context, client *http.Clien
 						UpdatedAt:  dt,
 						RawScore:   55,
 						BestStatus: model.StatusUnchecked,
-						From99Pan: false,
+						From99Pan:  false,
 						Platforms:  []string{plat},
 						Sources:    []string{cfg.ID},
 						Links: []model.ResourceLink{{
@@ -237,7 +240,7 @@ func (p *externalPanSouAPIPlugin) Search(ctx context.Context, client *http.Clien
 				Title:      query,
 				RawScore:   45,
 				BestStatus: model.StatusUnchecked,
-				From99Pan: false,
+				From99Pan:  false,
 				Platforms:  []string{l.Platform},
 				Sources:    []string{cfg.ID},
 				Links:      []model.ResourceLink{l},

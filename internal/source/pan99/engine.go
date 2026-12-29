@@ -58,20 +58,20 @@ func DefaultConfig() Config {
 
 // Status reports live state of the 99pan source for status APIs / console.
 type Status struct {
-	ID             string `json:"id"`
-	Name           string `json:"name"`
-	Type           string `json:"type"`
-	Enabled        bool   `json:"enabled"`
-	BaseURL        string `json:"base_url"`
-	State          string `json:"state"` // ready | degraded | disabled
-	LastErr        string `json:"last_error,omitempty"`
-	LatencyMS      int64  `json:"latency_ms,omitempty"`
-	LastOKAt       string `json:"last_ok_at,omitempty"`
-	MinuteRemain   int    `json:"minute_remaining"`
-	HourRemain     int    `json:"hour_remaining"`
-	CachedQueries  int    `json:"cached_queries"`
-	CooldownUntil  string `json:"cooldown_until,omitempty"`
-	OpenUntil      string `json:"breaker_open_until,omitempty"`
+	ID             string  `json:"id"`
+	Name           string  `json:"name"`
+	Type           string  `json:"type"`
+	Enabled        bool    `json:"enabled"`
+	BaseURL        string  `json:"base_url"`
+	State          string  `json:"state"` // ready | degraded | disabled
+	LastErr        string  `json:"last_error,omitempty"`
+	LatencyMS      int64   `json:"latency_ms,omitempty"`
+	LastOKAt       string  `json:"last_ok_at,omitempty"`
+	MinuteRemain   int     `json:"minute_remaining"`
+	HourRemain     int     `json:"hour_remaining"`
+	CachedQueries  int     `json:"cached_queries"`
+	CooldownUntil  string  `json:"cooldown_until,omitempty"`
+	OpenUntil      string  `json:"breaker_open_until,omitempty"`
 	TimeoutSeconds float64 `json:"timeout_seconds"`
 }
 
@@ -588,6 +588,9 @@ func parseSearchResponse(raw []byte) (items []model.UnifiedResource, popular boo
 				rawURL = strings.TrimSpace(l.JumpURL)
 			}
 			if rawURL == "" {
+				continue
+			}
+			if netutil.IsMagnetURL(rawURL) || netutil.IsMagnetLabel(l.Provider) || netutil.IsMagnetLabel(l.ProviderName) {
 				continue
 			}
 			parsed := netutil.ParseShareURL(rawURL)

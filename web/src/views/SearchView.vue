@@ -42,7 +42,6 @@ const emit = defineEmits<{ (e: 'subscribe'): void; (e: 'bookmark-saved'): void; 
 const query = ref('')
 const selectedPlatform = ref('')
 const sortMode = ref<'relevance' | 'updated'>('relevance')
-const onlyValid = ref(false)
 
 interface ResultRow {
   key: string
@@ -184,7 +183,6 @@ function buildParams(): string {
   p.set('page_size', '30')
   p.set('verify', 'stream')
   if (sortMode.value) p.set('sort', sortMode.value)
-  if (onlyValid.value) p.set('only_valid', '1')
   return p.toString()
 }
 
@@ -288,7 +286,6 @@ function clearSearch() {
   requestSeq.value++
   query.value = ''
   selectedPlatform.value = ''
-  onlyValid.value = false
   sortMode.value = 'relevance'
   hasSearched.value = false
   loading.value = false
@@ -428,7 +425,7 @@ watch(
   { immediate: true }
 )
 
-watch([sortMode, onlyValid], () => {
+watch(sortMode, () => {
   if (hasSearched.value && query.value.trim()) {
     runSearch()
   }
@@ -631,13 +628,6 @@ const activePlatformLabel = computed(() => (selectedPlatform.value ? getPlatform
               最新更新
             </button>
           </div>
-          <label
-            class="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none"
-            title="所有结果都已检测；勾选后隐藏仍需要提取码的链接"
-          >
-            <input v-model="onlyValid" type="checkbox" class="h-3.5 w-3.5 rounded accent-indigo-600" />
-            <span>仅看无需提取码</span>
-          </label>
         </div>
       </div>
     </section>

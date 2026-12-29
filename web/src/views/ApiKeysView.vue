@@ -471,7 +471,7 @@ onMounted(loadKeys)
         <div class="rounded-2xl bg-slate-500/5 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-800/60 p-3.5 space-y-1">
           <div class="font-semibold text-slate-800 dark:text-slate-100">查询参数支持</div>
           <p class="text-slate-500 dark:text-slate-400 leading-relaxed">
-            支持 <code class="font-mono">q</code>、<code class="font-mono">platform</code>（13 网盘）、
+            支持 <code class="font-mono">q</code>、<code class="font-mono">platform</code>（多网盘）、
             <code class="font-mono">only_valid</code>、<code class="font-mono">verify</code>、<code class="font-mono">format=text</code>。
           </p>
         </div>

@@ -785,6 +785,10 @@ func mergeVerifiedLinks(original, verified []model.ResourceLink) []model.Resourc
 	return out
 }
 
+func isMagnetLink(l model.ResourceLink) bool {
+	return strings.EqualFold(strings.TrimSpace(l.Platform), "magnet") || netutil.IsMagnetURL(l.URL)
+}
+
 func (a *Aggregator) mergeAndRank(results []model.SourceResult, req model.SearchRequest, mode string, tookMS int64) model.SearchResponse {
 	degraded := false
 	// Collect normalized items across all sources.
@@ -802,6 +806,20 @@ func (a *Aggregator) mergeAndRank(results []model.SourceResult, req model.Search
 			}
 		}
 		for _, sourceItem := range sr.Items {
+			// Strip legacy magnet links (including results restored from older
+			// caches) so they never surface as cards, verification tasks or
+			// bookmark suggestions.
+			cleanedLinks := make([]model.ResourceLink, 0, len(sourceItem.Links))
+			for _, l := range sourceItem.Links {
+				if isMagnetLink(l) {
+					continue
+				}
+				cleanedLinks = append(cleanedLinks, l)
+			}
+			if len(cleanedLinks) == 0 {
+				continue
+			}
+			sourceItem.Links = cleanedLinks
 			for _, it := range splitItemByPlatform(sourceItem) {
 				// A card without any link cannot be opened by the user; drop it
 				// so totals and pagination stay consistent with visible items.

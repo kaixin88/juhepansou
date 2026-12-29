@@ -236,7 +236,7 @@ docker build -f deploy/Dockerfile -t juhe-pan-search:local .
 或指定版本标签启动：
 
 ```bash
-IMAGE_TAG=1.0.3 docker compose up -d
+IMAGE_TAG=1.0.4 docker compose up -d
 ```
 
 多架构构建（本地已安装 buildx 时）：
@@ -265,7 +265,7 @@ GitHub Releases 需要上传：
 - `juhepansou-desktop-macos-universal.zip`、`juhepansou-desktop-macos-universal.dmg`：macOS 通用版（Intel + Apple Silicon）；
 - 源码压缩包由 GitHub 自动生成。
 
-Docker 镜像通过 GitHub Actions 使用 `GITHUB_TOKEN` 推送到 `ghcr.io/kaixin88/juhepansou`，标签包括 `latest`（main 分支）、版本 tag（如 `1.0.3` / `v1.0.3`）与 `sha-<短哈希>`。首次发布后需确认 GHCR 包可见性为 public，NAS 匿名拉取才可用。当前 1.0.3 发布的可拉取标签包括 `latest`、`1.0.3` 与 `v1.0.3`。
+Docker 镜像通过 GitHub Actions 使用 `GITHUB_TOKEN` 推送到 `ghcr.io/kaixin88/juhepansou`，标签包括 `latest`（main 分支）、版本 tag（如 `1.0.4` / `v1.0.4`）与 `sha-<短哈希>`。首次发布后需确认 GHCR 包可见性为 public，NAS 匿名拉取才可用。当前 1.0.4 发布的可拉取标签包括 `latest`、`1.0.4` 与 `v1.0.4`。
 
 注意事项：
 
@@ -283,9 +283,9 @@ Docker 镜像通过 GitHub Actions 使用 `GITHUB_TOKEN` 推送到 `ghcr.io/kaix
 
 - `main()` 在调用 `wails.Run` 前同步执行后端初始化：`appcore.Open(cfg, appcore.Options{DesktopAuth: true})` 初始化 SQLite、默认 API Key、来源、检测、聚合、订阅与后台任务（桌面端不强制管理密码），并额外启动一个**只绑定 `127.0.0.1`** 的本地 HTTP API 服务，复用 `core.Server.Handler()`：默认优先监听固定端口 `8520`，被占用时回退 `127.0.0.1:0` 随机空闲端口，实际地址注入前端并在「AI 调用 / API 与密钥」页面显示，方便 AI 客户端稳定配置。SSE 流式搜索、fetch 与跨源请求都走这个回环端口，不监听任何局域网或公网网卡；
 - Wails AssetServer 仅负责提供内嵌前端：`/` 与 `/index.html` 读取 `webui.Assets()` 的 index.html 并注入 `window.__JUHE_DESKTOP__={apiBase,version,dataDir}`，其余静态资源请求转发给 `core.Server.Handler()`；
-- 前端 `web/src/api.ts` 在桌面模式下把所有 `/api/...` 请求发往注入的 `apiBase`（`credentials: 'omit'`）；若用户手动启用管理密码，登录后把 `desktop_token` 存入 `localStorage` 的 `juhe_desktop_session`，后续请求带 `X-Juhe-Desktop-Session` 头；`web/src/main.ts` 全局拦截 `http/https/magnet` 的 `<a href>`，改用系统默认浏览器打开；
+- 前端 `web/src/api.ts` 在桌面模式下把所有 `/api/...` 请求发往注入的 `apiBase`（`credentials: 'omit'`）；若用户手动启用管理密码，登录后把 `desktop_token` 存入 `localStorage` 的 `juhe_desktop_session`，后续请求带 `X-Juhe-Desktop-Session` 头；`web/src/main.ts` 全局拦截 `http/https` 的 `<a href>`，改用系统默认浏览器打开；
 - 桌面模式下不显示 IPv6 公网监听设置卡片（`SourcesSettingsView.vue`）；
-- Wails 绑定了 `DesktopApp` 的三个方法：`GetVersion()`、`OpenDataDir()`、`OpenExternalURL(raw)`（仅允许 http/https/magnet）。
+- Wails 绑定了 `DesktopApp` 的三个方法：`GetVersion()`、`OpenDataDir()`、`OpenExternalURL(raw)`（仅允许 http/https）。
 
 数据目录：
 
