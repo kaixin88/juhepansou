@@ -59,8 +59,8 @@
 | **点击标题直接打开** | 结果点开就是网盘官方页面，提取码自动带入并复制，保存/下载由你在浏览器里完成 |
 | **支持常见网盘** | 夸克、百度、UC、移动云盘、阿里云盘、115、123、天翼、迅雷、PikPak、磁力、直链 |
 | **收藏与更新提醒** | 收藏常看的分享，后台每 6 小时检查一次，有新增或删除会标「有更新」 |
-| **数据放在自己手里** | 不登录网盘账号、不碰 Cookie；管理密码默认强制开启，IPv6 监听默认关闭 |
-| **可接其他工具** | 自带 REST API、SSE 流式搜索、OpenAPI 文档和 MCP，方便接到自己的程序或 AI 客户端 |
+| **数据放在自己手里** | 不登录网盘账号、不碰 Cookie；飞牛 FPK 版默认强制管理密码，Windows / macOS / Linux / Docker 默认免密并可自行启用或关闭；IPv6 监听默认关闭 |
+| **可接其他工具** | 自带 REST API、SSE 流式搜索、OpenAPI 文档和 MCP，方便接到自己的程序或 AI 客户端；AI 调用默认关闭，可在「AI 调用」页面一键开启 |
 
 ## 支持设备与一键安装
 
@@ -93,8 +93,8 @@
 1. 解压压缩包，双击 `juhepansou.exe` 即可打开，不需要安装运行库、不需要管理员权限；
 2. 程序依赖系统自带的 WebView2 Runtime（Windows 11 和大部分 Windows 10 已自带）。如果启动时提示缺少 WebView2，按弹窗提示安装 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) 后再打开；
 3. 首次运行如果出现 Windows SmartScreen 提示，点「更多信息 → 仍要运行」；
-4. 首次启动会在数据目录 `%APPDATA%\JuhePanSearch` 生成初始管理密码文件 `initial_password.txt`。登录页可以直接点「复制密码文件路径」或「打开数据目录」拿到密码；
-5. 登录后到「设置」里修改管理密码，初始密码文件会自动删除。
+4. 桌面版默认**无需管理密码**，启动后直接进入界面；数据保存在 `%APPDATA%\JuhePanSearch`。如担心他人使用你的电脑，可在「设置 → 管理密码」手动设置密码，也可随时关闭；
+5. 如已设置密码并忘记，可打开数据目录，用 SQLite 工具删除 `juhe.db` 中 `settings` 表的 `admin_password_hash` 记录后重启，即恢复免密。
 
 **macOS 使用说明**
 
@@ -104,10 +104,10 @@
    ```bash
    xattr -dr com.apple.quarantine /Applications/juhepansou.app
    ```
-4. 首次启动的数据目录是 `~/Library/Application Support/JuhePanSearch`，初始密码在同目录的 `initial_password.txt`，登录页同样提供「复制密码文件路径」和「打开数据目录」按钮；
+4. 数据目录是 `~/Library/Application Support/JuhePanSearch`，桌面版默认**无需管理密码**，启动即用；可在「设置」中按需启用或关闭管理密码；
 5. 应用同时包含 Intel（x86_64）与 Apple Silicon（arm64）架构，会自动以原生架构运行。
 
-> 桌面版的后端服务只监听本机 `127.0.0.1` 的随机回环端口，不监听局域网或公网网卡；管理密码默认强制开启；桌面端不提供 IPv6 公网监听选项。若要在「API 与密钥」或 MCP 里接入桌面版本，地址填页面显示的 `http://127.0.0.1:<端口>`。
+> 桌面版的后端服务只监听本机 `127.0.0.1`，默认优先使用固定端口 `8520`（被占用时自动回退到随机空闲端口，以「AI 调用 / API 与密钥」页面显示的地址为准），不监听局域网或公网网卡，也不提供 IPv6 公网监听选项；管理密码默认不启用，可在「设置」中自行开启或关闭。桌面版内置 MCP 服务，开启「AI 调用」后，AI 客户端可直接连接 `http://127.0.0.1:8520/mcp`（如回退随机端口，按页面实际地址填写）。
 
 ### 飞牛 fnOS 原生安装（推荐）
 
@@ -159,11 +159,7 @@ volumes:
 
 不同 NAS 系统版本的菜单名称可能略有差异，选择「新建项目 / Compose / YAML」入口即可。
 
-部署后访问 `http://<NAS-IP>:8520/`（也可以把端口 `8520` 改成你喜欢的端口）。初始密码在容器数据目录里，执行下面命令查看：
-
-```bash
-docker exec juhe-pan-search cat /app/data/initial_password.txt
-```
+部署后访问 `http://<NAS-IP>:8520/`（也可以把端口 `8520` 改成你喜欢的端口）。Docker 版默认**无需管理密码**，打开即可使用；如需防止局域网内他人查看 API 密钥或修改设置，可在「设置 → 管理密码」中开启，也可以随时关闭。
 
 > 想直接映射到 NAS 的共享文件夹方便备份，把 `- juhe-data:/app/data` 换成 `- /你的共享目录/juhe-pan-search:/app/data` 即可。
 >
@@ -180,7 +176,7 @@ sudo bash /tmp/juhe-install.sh
 
 > 如果访问 GitHub 较慢，也可以先 `git clone https://github.com/kaixin88/juhepansou.git`，进入目录后直接执行 `sudo bash install.sh`。
 
-脚本会自动完成：识别架构 → 从 Releases 下载对应程序 → 创建系统服务 → 启动并做健康检查 → 打印访问地址和初始密码位置。默认信息：
+脚本会自动完成：识别架构 → 从 Releases 下载对应程序 → 创建系统服务 → 启动并做健康检查 → 打印访问地址（默认免密）。默认信息：
 
 | 项目 | 默认值 |
 | --- | --- |
@@ -188,7 +184,7 @@ sudo bash /tmp/juhe-install.sh
 | 数据目录 | `/var/lib/juhe-pan-search` |
 | 访问端口 | `8080` |
 | systemd 服务名 | `juhe-pan-search` |
-| 初始密码文件 | `/var/lib/juhe-pan-search/initial_password.txt` |
+| 管理密码 | 默认免密，可在页面「设置」中启用或关闭 |
 
 可选操作：
 
@@ -208,13 +204,13 @@ sudo bash /tmp/juhe-install.sh uninstall
 ## 第一次打开
 
 1. 打开应用：Windows / macOS 桌面版直接双击应用图标，会打开独立的桌面窗口，左下角品牌旁会显示「桌面版」标识；NAS / Linux 版在浏览器访问你的地址，飞牛 FPK 默认是 `http://<NAS-IP>:8520/`，Docker 和 Linux 脚本默认是 `http://<NAS-IP>:8080/`。
-2. 用初始管理密码登录（见上面对应安装方式的密码文件位置），**登录后先在「设置」里修改管理密码**；修改成功后初始密码文件会自动删除。桌面版初始密码文件位于 `%APPDATA%\JuhePanSearch\initial_password.txt`（Windows）或 `~/Library/Application Support/JuhePanSearch/initial_password.txt`（macOS），登录页的遮罩上可以直接点「复制密码文件路径」或「打开数据目录」。
+2. 关于管理密码：**只有飞牛 FPK 版默认启用并强制登录**，首次打开请用初始管理密码登录（见上面对应安装方式的密码文件位置），登录后建议在「设置」里修改；Windows / macOS 桌面版、Docker 与 Linux 原生版默认**无需密码直接进入**，需要时可在「设置 → 管理密码」里自行启用或关闭。飞牛端初始密码文件位于数据目录的 `initial_password.txt`，修改密码后会自动删除。
 3. 在搜索框输入想找的内容，例如「两京十五日」「考研数学」「PS 教程」，结果会逐条检测，确认可用的链接逐行显示。
 4. 点击标题即可打开网盘页面（桌面版会自动调用系统默认浏览器打开），提取码会自动带入并复制，再保存到自己的网盘。
 5. 看到有用的分享可以点收藏；也可以到「分享收藏」粘贴分享链接，之后有更新会提醒你。
-6. 想把这套搜索能力接到别的程序或 AI 客户端，在「API 与密钥」里复制密钥和示例即可；桌面版这里的接口地址是本机回环地址 `http://127.0.0.1:<端口>`。
+6. 想把这套搜索能力接到别的程序或 AI 客户端：REST 接口密钥在「API 与密钥」里查看复制；AI 助手接入请打开左侧「**AI 调用**」页，开启开关后可直接复制客户端 MCP 配置和现成的 AI 提示词。桌面版的接口地址默认是 `http://127.0.0.1:8520`（如端口被占用会自动回退，以页面显示为准）。
 
-> 控制台**始终启用管理密码**：未登录时不能查看完整 API 密钥，也不能修改设置、收藏、订阅和管理密码。管理密码不能关闭。
+> 管理密码说明：飞牛 FPK 版**默认启用且不可关闭**，防止局域网内未授权访问；其他端（Windows / macOS / Docker / Linux 原生）默认免密，可在「设置 → 管理密码」中设置密码或随时关闭，关闭后立即恢复免密访问。
 
 ## 界面预览
 
@@ -230,10 +226,33 @@ sudo bash /tmp/juhe-install.sh uninstall
 
 ## 进阶使用：API 与 MCP
 
-登录后到「**API 与密钥**」查看或新建密钥（下面用 `ag_xxx` 代替你的真实密钥）。`/api/v1/*` 与 `/mcp` 始终要求 API Key，与管理密码无关。
+到「**API 与密钥**」查看或新建密钥（下面用 `ag_xxx` 代替你的真实密钥）。`/api/v1/*` 与 `/mcp` 始终要求 API Key，与管理密码无关。
 
 - NAS / Linux 版：把示例中的 `http://<你的地址>:8080` 换成你的实际访问地址，接口规范见 `http://<你的地址>:8080/openapi.json`；
-- Windows / macOS 桌面版：在「API 与密钥」页面会直接显示本机接口地址 `http://127.0.0.1:<随机端口>`，接口仅本机可访问。
+- Windows / macOS 桌面版：默认本机接口地址为 `http://127.0.0.1:8520`（端口被占用时自动回退随机端口，以「API 与密钥 / AI 调用」页面显示的地址为准），仅本机可访问。
+
+### 让 AI 助手调用（MCP，推荐）
+
+左侧菜单点「**AI 调用**」即可一站式完成：
+
+1. 打开「AI 调用」开关（**默认关闭**，仅控制 `/mcp`，不影响 REST API）；
+2. 选择要使用的 API 密钥，复制对应客户端的 MCP 配置（通用 Streamable HTTP、Claude Code、Claude Desktop 等）；
+3. 复制页面上的「**AI 调用说明与提示词**」发给 AI 助手 —— 提示词里已经填好 MCP 地址、完整密钥和 6 个工具的用法，并明确要求 AI 搜索后用 `verify_links` / `get_item` 复核链接有效性，再按匹配度、平台、更新时间等维度筛选优选，只输出有效结果和推荐理由；
+4. 可点「测试 MCP 连接」验证当前地址和密钥是否正常（会显示可用工具数量）。
+
+```json
+{
+  "mcpServers": {
+    "juhe-pan-search": {
+      "type": "streamableHttp",
+      "url": "http://<你的地址>:8520/mcp",
+      "headers": { "X-API-Key": "ag_xxx" }
+    }
+  }
+}
+```
+
+> 仅支持 stdio 的客户端（如旧版 Claude Desktop）可使用 `npx -y mcp-remote http://<你的地址>:8520/mcp --header "X-API-Key: ag_xxx"`，页面会自动生成对应 JSON。MCP 未开启时调用 `/mcp` 会返回 HTTP 403 `ai_disabled`。
 
 ### REST API
 
@@ -251,19 +270,6 @@ curl -N -H "X-API-Key: ag_xxx" -H "Accept: text/event-stream" \
   "http://<你的地址>:8080/api/v1/search/stream?q=%E5%BA%86%E4%BD%99%E5%B9%B4"
 ```
 
-### MCP 接入
-
-```json
-{
-  "mcpServers": {
-    "juhe-pan-search": {
-      "url": "http://<你的地址>:8080/mcp",
-      "headers": { "X-API-Key": "ag_xxx" }
-    }
-  }
-}
-```
-
 ## 配置项
 
 完整示例见 [.env.example](.env.example)，所有环境变量均可留空使用默认值。通过 Docker 部署时，在 Compose 的 `environment` 或 `.env` 中设置；原生部署时写入 systemd 服务或启动环境变量。
@@ -272,7 +278,7 @@ curl -N -H "X-API-Key: ag_xxx" -H "Accept: text/event-stream" \
 | --- | --- | --- |
 | `HOST` | `0.0.0.0` | 监听地址（仅 IPv4；IPv6 默认关闭，可在 Web 界面「设置」中开启） |
 | `PORT` | `8080` | 监听端口 |
-| `DATA_DIR` | `./data`（桌面版默认为系统用户配置目录下的 `JuhePanSearch`） | 数据目录（数据库、初始密码文件、日志、缓存） |
+| `DATA_DIR` | `./data`（桌面版默认为系统用户配置目录下的 `JuhePanSearch`） | 数据目录（数据库、飞牛端初始密码文件、日志、缓存） |
 | `DB_PATH` | `<DATA_DIR>/juhe.db` | 数据库文件路径 |
 | `CACHE_DIR` | `<DATA_DIR>/cache` | 缓存目录（兼容保留） |
 | `API_KEY` | 空 | 可选固定一个访问密钥；留空会自动生成，登录后在页面查看 |
@@ -285,14 +291,14 @@ curl -N -H "X-API-Key: ag_xxx" -H "Accept: text/event-stream" \
 
 > 网络开关说明：默认只监听 IPv4 的 `0.0.0.0`。如需 IPv6 访问，登录后到「**设置 → 网络（可选）**」手动开启「允许 IPv6 访问」，页面会给出风险提示和二次确认；开启后立即生效，无需重启。
 >
-> 桌面版说明：Windows / macOS 桌面版固定只监听 `127.0.0.1` 的随机端口，不支持修改为局域网或公网监听，界面中也不显示 IPv6 开关；数据目录默认在 Windows 的 `%APPDATA%\JuhePanSearch` 和 macOS 的 `~/Library/Application Support/JuhePanSearch`，仍可用 `DATA_DIR`、`DB_PATH`、`CACHE_DIR` 环境变量覆盖，运行日志在数据目录的 `desktop.log`。
+> 桌面版说明：Windows / macOS 桌面版只监听 `127.0.0.1`，默认优先使用固定端口 `8520`，被占用时回退到随机空闲端口；不支持修改为局域网或公网监听，界面中也不显示 IPv6 开关。桌面版默认无需管理密码。数据目录默认在 Windows 的 `%APPDATA%\JuhePanSearch` 和 macOS 的 `~/Library/Application Support/JuhePanSearch`，仍可用 `DATA_DIR`、`DB_PATH`、`CACHE_DIR` 环境变量覆盖，运行日志在数据目录的 `desktop.log`。
 
 ## 常见问题
 
 <details>
 <summary><b>忘记管理密码怎么办？</b></summary>
 
-管理密码不能通过页面关闭，忘记时可用 SQLite 工具打开数据目录里的 `juhe.db`，删除管理密码记录后重启，服务会重新生成初始密码文件：
+Windows / macOS / Docker / Linux 原生版默认免密，如果你启用了密码又忘记：可用 SQLite 工具打开数据目录里的 `juhe.db`，删除管理密码记录后重启；删除后非飞牛端会恢复免密，飞牛端会重新生成初始密码文件：
 
 ```sql
 DELETE FROM settings WHERE key='admin_password_hash';
@@ -304,16 +310,15 @@ DELETE FROM settings WHERE key='admin_password_hash';
 sudo systemctl stop juhe-pan-search
 sudo sqlite3 /var/lib/juhe-pan-search/juhe.db "DELETE FROM settings WHERE key='admin_password_hash';"
 sudo systemctl start juhe-pan-search
-sudo cat /var/lib/juhe-pan-search/initial_password.txt
 ```
 
-飞牛 FPK 的数据一般在 `/vol1/@appdata/JuhePanSearch/data/juhe.db`。Docker 部署可先停止容器，用 `docker compose run --rm --entrypoint sh juhe-pan-search -c "sqlite3 /app/data/juhe.db \"DELETE FROM settings WHERE key='admin_password_hash';\""` 执行，再启动容器并查看 `/app/data/initial_password.txt`。Windows 桌面版的数据在 `%APPDATA%\JuhePanSearch\juhe.db`，macOS 桌面版在 `~/Library/Application Support/JuhePanSearch/juhe.db`，用任意 SQLite 工具执行同样的 SQL 后重启应用即可。重启后不会恢复免密登录。
+飞牛 FPK 的数据一般在 `/vol1/@appdata/JuhePanSearch/data/juhe.db`，删除后重启并查看同目录的 `initial_password.txt`。Docker 部署可先停止容器，用 `docker compose run --rm --entrypoint sh juhe-pan-search -c "sqlite3 /app/data/juhe.db \"DELETE FROM settings WHERE key='admin_password_hash';\""` 执行，再启动容器（恢复免密）。Windows 桌面版的数据在 `%APPDATA%\JuhePanSearch\juhe.db`，macOS 桌面版在 `~/Library/Application Support/JuhePanSearch/juhe.db`，用任意 SQLite 工具执行同样的 SQL 后重启应用即可。
 </details>
 
 <details>
-<summary><b>为什么首次启动要求登录？初始密码在哪？</b></summary>
+<summary><b>为什么只有飞牛版要求登录？初始密码在哪？</b></summary>
 
-为了避免同一局域网里的其他设备在未授权的情况下读取 API 密钥或修改配置，服务首次启动会自动生成 12 位随机初始密码，并写入数据目录的 `initial_password.txt`（权限 600）。飞牛应用在 `/vol1/@appdata/JuhePanSearch/data/`，Docker Compose 在映射的 `data` 目录或容器内 `/app/data/`，Linux 脚本在 `/var/lib/juhe-pan-search/`；Windows 桌面版在 `%APPDATA%\JuhePanSearch\`，macOS 桌面版在 `~/Library/Application Support/JuhePanSearch/`。桌面版登录页可直接点「复制密码文件路径」或「打开数据目录」。登录后请立即到「设置」修改，修改成功后该文件会自动删除。
+为了通过飞牛应用中心审核并保护 NAS 上的服务，飞牛 FPK 版首次启动会自动生成 12 位随机初始密码，并写入应用数据目录的 `initial_password.txt`（权限 600，常见路径 `/vol1/@appdata/JuhePanSearch/data/`），默认启用且不可关闭。Windows / macOS / 桌面版、Docker 与 Linux 原生版默认**无需密码**，需要时可在「设置 → 管理密码」中自行设置或关闭；启用后密码以哈希形式保存在本机 `juhe.db` 中。
 </details>
 
 <details>
@@ -337,7 +342,7 @@ xattr -dr com.apple.quarantine /Applications/juhepansou.app
 <details>
 <summary><b>桌面版为什么没有 IPv6 开关？接口地址是什么？</b></summary>
 
-桌面版的后端只监听本机回环地址 `127.0.0.1` 的随机端口，不暴露给局域网或公网，因此不需要也不提供 IPv6 公网监听选项。它的 API 地址会显示在「API 与密钥」页面（形如 `http://127.0.0.1:<端口>`），仅供本机上的其他程序或 AI 客户端调用。
+桌面版的后端只监听本机回环地址 `127.0.0.1`（默认固定 `8520`，被占用时回退随机端口），不暴露给局域网或公网，因此不需要也不提供 IPv6 公网监听选项。它的 API 与 MCP 地址会显示在「AI 调用」和「API 与密钥」页面（通常为 `http://127.0.0.1:8520`），仅供本机上的其他程序或 AI 客户端调用。
 </details>
 
 <details>
@@ -367,7 +372,7 @@ xattr -dr com.apple.quarantine /Applications/juhepansou.app
 <details>
 <summary><b>数据在哪里？怎么备份？</b></summary>
 
-所有数据都在数据目录的 `juhe.db`（以及 `initial_password.txt`）中，备份这个目录即可。Windows 桌面版在 `%APPDATA%\JuhePanSearch`，macOS 桌面版在 `~/Library/Application Support/JuhePanSearch`，其他安装方式见上面对应章节的默认值。项目不保存网盘账号、Cookie 或文件内容，所有保存/转存/下载都由你在网盘官方页面完成。
+所有数据都在数据目录的 `juhe.db` 中（飞牛 FPK 版另含初始密码文件 `initial_password.txt`），备份这个目录即可。Windows 桌面版在 `%APPDATA%\JuhePanSearch`，macOS 桌面版在 `~/Library/Application Support/JuhePanSearch`，其他安装方式见上面对应章节的默认值。项目不保存网盘账号、Cookie 或文件内容，所有保存/转存/下载都由你在网盘官方页面完成。
 </details>
 
 <details>

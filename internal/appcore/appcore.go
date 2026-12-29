@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -27,6 +28,11 @@ type Options struct {
 	// DesktopAuth enables the desktop-only session header transport and CORS
 	// policy. It must only be set by the in-process desktop application.
 	DesktopAuth bool
+	// RequireAdminPassword enables the fnOS default password policy: a random
+	// initial password is generated on first start and the console can never be
+	// accessed without logging in. Only the fnOS FPK build sets this; desktop,
+	// Linux and Docker editions are passwordless unless the owner enables one.
+	RequireAdminPassword bool
 }
 
 // App owns the initialised backend components and background scheduler.
@@ -63,18 +69,39 @@ func Open(cfg config.Config, opts Options) (*App, error) {
 		}
 	}()
 
-	// The console is protected by an admin password at all times. On a fresh
-	// install or when upgrading from the old passwordless version, generate a
-	// random initial password and leave it for the owner in a 0600 file.
-	initialPwd, pwdCreated, err := st.EnsureAdminPassword(cfg.DataDir)
-	if err != nil {
-		return nil, fmt.Errorf("初始化管理密码失败: %w", err)
-	}
-	if pwdCreated {
-		log.Printf("[聚合网盘搜索] 已默认启用控制台访问保护，初始管理密码: %s（已写入 %s）；首次登录后请在「系统设置」中修改，修改成功后该文件会自动删除",
-			initialPwd, filepath.Join(cfg.DataDir, store.InitialPasswordFile))
+	// Only the fnOS edition enables an admin password by default. Other
+	// platforms start passwordless; the owner can enable or disable a password
+	// in the console settings later. When upgrading non-fnOS installs from a
+	// version that auto-generated an initial password (still present as
+	// initial_password.txt), remove that auto password so the default is
+	// passwordless; explicitly changed passwords are kept.
+	var initialPwd string
+	var pwdCreated bool
+	if opts.RequireAdminPassword {
+		initialPwd, pwdCreated, err = st.EnsureAdminPassword(cfg.DataDir)
+		if err != nil {
+			return nil, fmt.Errorf("初始化管理密码失败: %w", err)
+		}
+		if pwdCreated {
+			log.Printf("[聚合网盘搜索] 已启用控制台管理密码保护（飞牛端默认），初始管理密码: %s（已写入 %s）；首次登录后请在「系统设置」中修改，修改成功后该文件会自动删除",
+				initialPwd, filepath.Join(cfg.DataDir, store.InitialPasswordFile))
+		} else {
+			log.Printf("[聚合网盘搜索] 控制台管理密码保护已启用（飞牛端默认）")
+		}
+	} else if st.HasAdminPassword() {
+		initFile := filepath.Join(cfg.DataDir, store.InitialPasswordFile)
+		if _, statErr := os.Stat(initFile); statErr == nil {
+			if err := st.ClearAdminPassword(); err != nil {
+				return nil, fmt.Errorf("清理旧版初始管理密码失败: %w", err)
+			}
+			store.ClearInitialPasswordFile(cfg.DataDir)
+			log.Printf("[聚合网盘搜索] 当前平台默认无需管理密码，已移除旧版自动生成的初始密码")
+		} else {
+			log.Printf("[聚合网盘搜索] 控制台已启用自定义管理密码")
+		}
 	} else {
-		log.Printf("[聚合网盘搜索] 控制台访问保护已启用（管理密码）")
+		store.ClearInitialPasswordFile(cfg.DataDir)
+		log.Printf("[聚合网盘搜索] 当前平台默认无需管理密码，控制台可直接访问")
 	}
 
 	defaultKey, err := st.EnsureDefaultAPIKey(cfg.APIKeyOverride)
@@ -120,6 +147,7 @@ func Open(cfg config.Config, opts Options) (*App, error) {
 	if err != nil {
 		return nil, fmt.Errorf("初始化 HTTP 服务失败: %w", err)
 	}
+	srv.SetRequireAdminPassword(opts.RequireAdminPassword)
 	if opts.DesktopAuth {
 		srv.EnableDesktopAuth()
 	}

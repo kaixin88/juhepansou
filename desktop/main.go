@@ -1,9 +1,10 @@
 //go:build desktop
 
 // Command desktop is the Windows/macOS desktop edition of 聚合网盘搜索.
-// It runs the full Go backend in-process, exposes the HTTP API on a random
-// loopback-only port (127.0.0.1) for native fetch/SSE streaming, and renders
-// the embedded Vue 3 UI in a native Wails WebView window.
+// It runs the full Go backend in-process, exposes the HTTP API (REST + MCP) on
+// the loopback-only address 127.0.0.1 (port 8520 by default, random fallback)
+// for native fetch/SSE streaming and local AI assistants, and renders the
+// embedded Vue 3 UI in a native Wails WebView window.
 package main
 
 import (
@@ -39,7 +40,12 @@ import (
 
 // appVersion must be kept in sync with desktop/wails.json info.productVersion,
 // desktop/build/windows/info.json and release tags (Wails CLI does not forward -ldflags -X).
-var appVersion = "1.0.2"
+var appVersion = "1.0.3"
+
+// defaultDesktopPort is a stable loopback port so an AI assistant's MCP
+// configuration survives app restarts. If it is already occupied on this
+// machine the app falls back to an ephemeral loopback port.
+const defaultDesktopPort = "8520"
 
 type desktopInfo struct {
 	APIBase string `json:"apiBase"`
@@ -98,12 +104,13 @@ func (a *DesktopApp) initialize() error {
 		return err
 	}
 
-	// The desktop HTTP API listens on loopback only, on an ephemeral port. It
-	// never binds a LAN/WAN interface, so the desktop edition cannot be reached
-	// from other devices. The Wails WebView calls this loopback API directly,
-	// which keeps cookies/headers same-origin-free and preserves SSE streaming
-	// (Wails' in-process asset server buffers responses on Windows).
-	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	// The desktop HTTP API listens on loopback only, on the stable 127.0.0.1:8520
+	// port (random fallback if busy). It never binds a LAN/WAN interface, so the
+	// desktop edition cannot be reached from other devices. The Wails WebView
+	// calls this loopback API directly, which preserves SSE streaming (Wails'
+	// in-process asset server buffers responses on Windows); local AI assistants
+	// can also connect to it over MCP/REST with an API Key.
+	ln, err := listenDesktopAPI()
 	if err != nil {
 		core.Close()
 		return fmt.Errorf("启动本地服务失败: %w", err)
@@ -128,8 +135,23 @@ func (a *DesktopApp) initialize() error {
 	a.dataDir = dataDir
 	a.mu.Unlock()
 
-	log.Printf("[聚合网盘搜索] 桌面本地服务已启动: %s；控制台管理密码保护已启用，默认 API Key: %s", a.apiBase, core.DefaultKey)
+	log.Printf("[聚合网盘搜索] 桌面本地服务已启动: %s；控制台默认无需管理密码；AI 调用（MCP）默认关闭；默认 API Key: %s", a.apiBase, core.DefaultKey)
 	return nil
+}
+
+// listenDesktopAPI tries the stable loopback port first and falls back to an
+// ephemeral loopback port when 8520 is already in use on the device.
+func listenDesktopAPI() (net.Listener, error) {
+	ln, err := net.Listen("tcp4", "127.0.0.1:"+defaultDesktopPort)
+	if err == nil {
+		return ln, nil
+	}
+	fallback, fallbackErr := net.Listen("tcp4", "127.0.0.1:0")
+	if fallbackErr != nil {
+		return nil, fmt.Errorf("默认端口 127.0.0.1:%s 不可用(%v)，随机回环端口也启动失败: %w", defaultDesktopPort, err, fallbackErr)
+	}
+	log.Printf("[聚合网盘搜索] 默认回环端口 127.0.0.1:%s 被占用，本次改用随机端口 %s（AI 调用配置需使用当前地址）", defaultDesktopPort, fallback.Addr().String())
+	return fallback, nil
 }
 
 func (a *DesktopApp) shutdown(_ context.Context) {

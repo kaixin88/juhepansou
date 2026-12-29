@@ -266,4 +266,7 @@ func TestEnsureAdminPasswordGeneratesAndPersists(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, InitialPasswordFile)); !os.IsNotExist(err) {
 		t.Fatalf("initial password file should be removed, stat err=%v", err)
 	}
+	if err := st.ClearAdminPassword(); err != nil || st.HasAdminPassword() {
+		t.Fatalf("clear admin password: err=%v has=%v", err, st.HasAdminPassword())
+	}
 }

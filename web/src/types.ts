@@ -176,6 +176,7 @@ export interface AppSettings {
   pan99_enabled: boolean
   pan99_base_url: string
   pan99_timeout_ms: number
+  ai_enabled: boolean
 }
 
 export interface Pan99Status {

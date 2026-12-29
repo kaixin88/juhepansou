@@ -54,6 +54,21 @@ type Server struct {
 	// desktopAuth enables the desktop-only header session transport and the
 	// cross-origin allowance needed when the WebView UI calls the loopback API.
 	desktopAuth bool
+	// requireAdminPassword is true only for the fnOS edition, where the console
+	// must always be protected by an admin password (fail closed).
+	requireAdminPassword bool
+}
+
+// SetRequireAdminPassword switches the console to the fnOS fail-closed policy.
+// It must be called before serving requests.
+func (s *Server) SetRequireAdminPassword(required bool) {
+	s.requireAdminPassword = required
+}
+
+// ConsolePasswordEnabled reports whether the console currently requires a
+// password login (either a configured password or the fnOS forced policy).
+func (s *Server) ConsolePasswordEnabled() bool {
+	return s.store != nil && (s.store.AdminPasswordHash() != "" || s.requireAdminPassword)
 }
 
 // EnableDesktopAuth switches console authentication to also accept the signed
@@ -138,6 +153,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("/api/console/plugins", s.requireConsole(s.handleConsolePlugins))
 	s.mux.HandleFunc("/api/console/settings", s.requireConsole(s.handleConsoleSettings))
 	s.mux.HandleFunc("/api/console/admin-password", s.requireConsole(s.handleSetAdminPassword))
+	s.mux.HandleFunc("/api/console/ai-toggle", s.requireConsole(s.handleAIToggle))
 
 	s.mux.HandleFunc("/api/console/api-keys", s.requireConsole(s.handleAPIKeys))
 	s.mux.HandleFunc("/api/console/api-keys/", s.requireConsole(s.handleAPIKeyByID))
@@ -165,8 +181,13 @@ func isConsolePath(p string) bool {
 func (s *Server) corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s.desktopAuth {
-			s.setDesktopCORSHeaders(w)
+			s.setDesktopCORSHeaders(w, r)
 			if r.Method == http.MethodOptions {
+				origin := strings.TrimSpace(r.Header.Get("Origin"))
+				if origin != "" && !isDesktopWebViewOrigin(origin) {
+					w.WriteHeader(http.StatusForbidden)
+					return
+				}
 				w.WriteHeader(http.StatusNoContent)
 				return
 			}
@@ -195,17 +216,30 @@ func (s *Server) setCORSHeaders(w http.ResponseWriter) {
 		origin = "*"
 	}
 	w.Header().Set("Access-Control-Allow-Origin", origin)
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Key")
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Key, Mcp-Protocol-Version")
 	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
 }
 
-// setDesktopCORSHeaders allows the Wails WebView origin (http://wails.localhost
-// on Windows, wails://wails on macOS) to call the loopback-only desktop API.
-// No cookies are used in desktop mode; authentication is an explicit header
-// token held by the desktop UI, so a wildcard origin does not create CSRF risk.
-func (s *Server) setDesktopCORSHeaders(w http.ResponseWriter) {
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Key, "+desktopSessionHeader)
+// isDesktopWebViewOrigin reports whether origin is the Wails WebView of the
+// Windows (http://wails.localhost) or macOS/Linux (wails://wails) desktop app.
+func isDesktopWebViewOrigin(origin string) bool {
+	o := strings.ToLower(strings.TrimRight(strings.TrimSpace(origin), "/"))
+	return o == "http://wails.localhost" || o == "https://wails.localhost" || o == "wails://wails"
+}
+
+// setDesktopCORSHeaders allows only the desktop WebView origins to make
+// cross-origin calls to the loopback API. The console can be passwordless in
+// desktop mode, so a wildcard origin would let arbitrary websites read API
+// keys from 127.0.0.1. Non-browser clients (AI assistants, curl) send no Origin
+// header and are not subject to CORS.
+func (s *Server) setDesktopCORSHeaders(w http.ResponseWriter, r *http.Request) {
+	origin := strings.TrimSpace(r.Header.Get("Origin"))
+	if origin == "" || !isDesktopWebViewOrigin(origin) {
+		return
+	}
+	w.Header().Set("Access-Control-Allow-Origin", origin)
+	w.Header().Add("Vary", "Origin")
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Key, Mcp-Protocol-Version, Mcp-Session-Id, "+desktopSessionHeader)
 	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
 }
 
@@ -267,16 +301,34 @@ func (s *Server) requireAPIKey(next http.HandlerFunc) http.HandlerFunc {
 func (s *Server) requireConsole(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Console state changes issued from a browser must come from our own
-		// page.
-		if r.Method != http.MethodGet && r.Method != http.MethodHead && !s.desktopAuth && !sameOrigin(r) {
-			writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "跨站请求被拒绝"})
+		// page or the desktop WebView. Native clients without an Origin header
+		// (curl) are allowed so local scripts still work.
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			origin := strings.TrimSpace(r.Header.Get("Origin"))
+			allowed := origin == ""
+			if !allowed && s.desktopAuth && isDesktopWebViewOrigin(origin) {
+				allowed = true
+			}
+			if !allowed && sameOrigin(r) {
+				allowed = true
+			}
+			if !allowed {
+				writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "跨站请求被拒绝"})
+				return
+			}
+		}
+		hash := s.store.AdminPasswordHash()
+		if hash == "" {
+			// Only the fnOS edition requires a password; on other platforms an
+			// empty hash means the owner left the console passwordless.
+			if s.requireAdminPassword {
+				writeJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "需要管理密码登录", "auth_required": true})
+				return
+			}
+			next(w, r)
 			return
 		}
-		// Fail closed: a missing password hash never means passwordless access.
-		// The startup path always provisions an admin password, and an empty
-		// hash can only appear if the database was tampered with at runtime.
-		hash := s.store.AdminPasswordHash()
-		if hash == "" || !s.isAdminSessionValid(r, hash) {
+		if !s.isAdminSessionValid(r, hash) {
 			writeJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "需要管理密码登录", "auth_required": true})
 			return
 		}
@@ -393,13 +445,21 @@ func (s *Server) handleOpenAPI(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleAuthStatus(w http.ResponseWriter, r *http.Request) {
 	hash := s.store.AdminPasswordHash()
-	// Access protection is mandatory: even if the hash is missing the console
-	// stays locked until the service provisions (or the owner resets) a password.
-	authed := hash != "" && s.isAdminSessionValid(r, hash)
+	enabled := hash != "" || s.requireAdminPassword
+	authed := false
+	if hash != "" {
+		authed = s.isAdminSessionValid(r, hash)
+	} else if !s.requireAdminPassword {
+		// Passwordless mode on desktop / Linux / Docker: console is open.
+		authed = true
+	}
+	settings, _ := s.store.GetSettings()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":                     true,
-		"admin_password_enabled": true,
+		"admin_password_enabled": enabled,
 		"authenticated":          authed,
+		"password_forced":        s.requireAdminPassword,
+		"ai_enabled":             settings.AIEnabled,
 		"desktop":                s.desktopAuth,
 	})
 }
@@ -407,6 +467,10 @@ func (s *Server) handleAuthStatus(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleAuthLogin(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "method not allowed"})
+		return
+	}
+	if s.store.AdminPasswordHash() == "" && !s.requireAdminPassword {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "当前未启用管理密码，无需登录"})
 		return
 	}
 	// Slow down password guessing: at most 10 attempts per minute per client IP.
@@ -685,31 +749,94 @@ func (s *Server) handleConsoleSettings(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *Server) handleSetAdminPassword(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
+// handleAIToggle reads or updates the AI (MCP) switch. The switch is off by
+// default and only gates the MCP endpoint; REST API v1 stays key-protected.
+func (s *Server) handleAIToggle(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		cfg, err := s.store.GetSettings()
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ai_enabled": cfg.AIEnabled})
+	case http.MethodPost, http.MethodPut:
+		var body struct {
+			Enabled *bool `json:"enabled"`
+		}
+		if err := decodeJSONBody(w, r, &body); err != nil || body.Enabled == nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid json: enabled is required"})
+			return
+		}
+		cfg, err := s.store.GetSettings()
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		cfg.AIEnabled = *body.Enabled
+		if err := s.store.SaveSettings(cfg); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ai_enabled": cfg.AIEnabled})
+	default:
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "method not allowed"})
-		return
 	}
-	var body struct {
-		Password string `json:"password"`
+}
+
+func (s *Server) handleSetAdminPassword(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodPost, http.MethodPut:
+		var body struct {
+			Password string `json:"password"`
+		}
+		_ = decodeJSONBody(w, r, &body)
+		pw := strings.TrimSpace(body.Password)
+		if pw == "" {
+			if s.requireAdminPassword {
+				writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "管理密码不能为空，飞牛端必须启用管理密码"})
+			} else {
+				writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "管理密码不能为空"})
+			}
+			return
+		}
+		if len([]rune(pw)) < 4 {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "管理密码至少 4 位"})
+			return
+		}
+		if err := s.store.SetAdminPassword(pw); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		store.ClearInitialPasswordFile(s.cfg.DataDir)
+		token := s.signSession(s.store.AdminPasswordHash())
+		s.setSessionCookie(w, r, token)
+		resp := map[string]any{"ok": true, "admin_password_enabled": true}
+		if s.desktopAuth {
+			resp["desktop_token"] = token
+		}
+		writeJSON(w, http.StatusOK, resp)
+	case http.MethodDelete:
+		if s.requireAdminPassword {
+			writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "飞牛端默认启用管理密码，不可关闭"})
+			return
+		}
+		if err := s.store.ClearAdminPassword(); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		store.ClearInitialPasswordFile(s.cfg.DataDir)
+		http.SetCookie(w, &http.Cookie{
+			Name:     sessionCookieName,
+			Value:    "",
+			Path:     "/",
+			HttpOnly: true,
+			MaxAge:   -1,
+		})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "admin_password_enabled": false})
+	default:
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "method not allowed"})
 	}
-	_ = decodeJSONBody(w, r, &body)
-	pw := strings.TrimSpace(body.Password)
-	if pw == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "管理密码不能为空，控制台访问保护不可关闭"})
-		return
-	}
-	if len([]rune(pw)) < 4 {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "管理密码至少 4 位"})
-		return
-	}
-	if err := s.store.SetAdminPassword(pw); err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
-		return
-	}
-	store.ClearInitialPasswordFile(s.cfg.DataDir)
-	s.setSessionCookie(w, r, s.store.AdminPasswordHash())
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "admin_password_enabled": true})
 }
 
 func (s *Server) reloadRuntimeConfigs() error {

@@ -98,12 +98,15 @@ func newAuthTestServer(t *testing.T) (*Server, *store.Store) {
 		store:         st,
 		sessionSecret: "test-secret",
 		rateMap:       make(map[string]*ipWindow),
+		mux:           http.NewServeMux(),
 	}
+	s.routes()
 	return s, st
 }
 
 func TestConsoleFailsClosedAndRequiresLogin(t *testing.T) {
 	s, st := newAuthTestServer(t)
+	s.SetRequireAdminPassword(true)
 	if _, err := st.EnsureDefaultAPIKey("ag_test_full_key_1234567890"); err != nil {
 		t.Fatalf("seed api key: %v", err)
 	}
@@ -190,6 +193,257 @@ func TestConsoleFailsClosedAndRequiresLogin(t *testing.T) {
 	s.requireConsole(s.handleSetAdminPassword)(rr, pwReq)
 	if rr.Code != http.StatusBadRequest || !st.HasAdminPassword() {
 		t.Fatalf("empty password change must be rejected: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+
+	// The fnOS policy cannot be disabled.
+	delReq := httptest.NewRequest("DELETE", "http://nas.local:8520/api/console/admin-password", nil)
+	delReq.Host = "nas.local:8520"
+	delReq.Header.Set("Origin", "http://nas.local:8520")
+	delReq.AddCookie(session)
+	rr = httptest.NewRecorder()
+	s.requireConsole(s.handleSetAdminPassword)(rr, delReq)
+	if rr.Code != http.StatusForbidden || !st.HasAdminPassword() {
+		t.Fatalf("fnOS password must not be removable: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestConsolePasswordlessOnNonFnOSAndOptionalPassword(t *testing.T) {
+	s, st := newAuthTestServer(t)
+	if _, err := st.EnsureDefaultAPIKey("ag_test_passwordless_key_123456"); err != nil {
+		t.Fatalf("seed api key: %v", err)
+	}
+
+	// Fresh non-fnOS deployment: no password, console is open, status reports it.
+	rec := httptest.NewRecorder()
+	s.handleAuthStatus(rec, httptest.NewRequest("GET", "http://nas.local:8080/api/auth/status", nil))
+	if !strings.Contains(rec.Body.String(), `"admin_password_enabled":false`) ||
+		!strings.Contains(rec.Body.String(), `"authenticated":true`) ||
+		!strings.Contains(rec.Body.String(), `"password_forced":false`) {
+		t.Fatalf("passwordless auth status mismatch: %s", rec.Body.String())
+	}
+	guard := s.requireConsole(s.handleAPIKeys)
+	rr := httptest.NewRecorder()
+	guard(rr, httptest.NewRequest("GET", "http://nas.local:8080/api/console/api-keys", nil))
+	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), "ag_test_passwordless_key_123456") {
+		t.Fatalf("passwordless console should be readable: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+
+	// AI switch defaults to off and can be toggled from the passwordless console.
+	aiGuard := s.requireConsole(s.handleAIToggle)
+	rr = httptest.NewRecorder()
+	aiGuard(rr, httptest.NewRequest("GET", "http://nas.local:8080/api/console/ai-toggle", nil))
+	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), `"ai_enabled":false`) {
+		t.Fatalf("AI switch must default to off: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+	toggleReq := httptest.NewRequest("POST", "http://nas.local:8080/api/console/ai-toggle", strings.NewReader(`{"enabled":true}`))
+	toggleReq.Host = "nas.local:8080"
+	rr = httptest.NewRecorder()
+	aiGuard(rr, toggleReq)
+	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), `"ai_enabled":true`) {
+		t.Fatalf("AI toggle on failed: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+
+	// Enabling an optional password locks the console until login.
+	pwReq := httptest.NewRequest("POST", "http://nas.local:8080/api/console/admin-password", strings.NewReader(`{"password":"secret123"}`))
+	pwReq.Host = "nas.local:8080"
+	rr = httptest.NewRecorder()
+	s.requireConsole(s.handleSetAdminPassword)(rr, pwReq)
+	if rr.Code != http.StatusOK || !st.HasAdminPassword() {
+		t.Fatalf("enable optional password failed: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+	rr = httptest.NewRecorder()
+	guard(rr, httptest.NewRequest("GET", "http://nas.local:8080/api/console/api-keys", nil))
+	if rr.Code != http.StatusUnauthorized {
+		t.Fatalf("console must lock after password enabled, got %d", rr.Code)
+	}
+	loginReq := httptest.NewRequest("POST", "http://nas.local:8080/api/auth/login", strings.NewReader(`{"password":"secret123"}`))
+	loginReq.Host = "nas.local:8080"
+	loginReq.RemoteAddr = "192.0.2.20:1234"
+	rr = httptest.NewRecorder()
+	s.handleAuthLogin(rr, loginReq)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("login after optional password failed: %d %s", rr.Code, rr.Body.String())
+	}
+	var session *http.Cookie
+	for _, c := range rr.Result().Cookies() {
+		if c.Name == sessionCookieName {
+			session = c
+		}
+	}
+	if session == nil {
+		t.Fatal("optional password login did not set session cookie")
+	}
+
+	// Non-fnOS owner can turn the password back off; console becomes open again.
+	delReq := httptest.NewRequest("DELETE", "http://nas.local:8080/api/console/admin-password", nil)
+	delReq.Host = "nas.local:8080"
+	delReq.Header.Set("Origin", "http://nas.local:8080")
+	delReq.AddCookie(session)
+	rr = httptest.NewRecorder()
+	s.requireConsole(s.handleSetAdminPassword)(rr, delReq)
+	if rr.Code != http.StatusOK || st.HasAdminPassword() {
+		t.Fatalf("disable optional password failed: code=%d body=%s has=%v", rr.Code, rr.Body.String(), st.HasAdminPassword())
+	}
+	rr = httptest.NewRecorder()
+	guard(rr, httptest.NewRequest("GET", "http://nas.local:8080/api/console/api-keys", nil))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("console should be passwordless again, got %d", rr.Code)
+	}
+}
+
+func TestDesktopCORSIsRestrictedAndPasswordlessFlow(t *testing.T) {
+	s, st := newAuthTestServer(t)
+	s.EnableDesktopAuth()
+	if _, err := st.EnsureDefaultAPIKey("ag_test_desktop_key_1234567890"); err != nil {
+		t.Fatalf("seed api key: %v", err)
+	}
+	h := s.Handler()
+
+	// Wails WebView origin is echoed (never wildcard); foreign origins are blocked.
+	opt := httptest.NewRequest("OPTIONS", "http://127.0.0.1:8520/api/console/api-keys", nil)
+	opt.Header.Set("Origin", "http://wails.localhost")
+	opt.Header.Set("Access-Control-Request-Method", "GET")
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, opt)
+	if rr.Code != http.StatusNoContent || rr.Header().Get("Access-Control-Allow-Origin") != "http://wails.localhost" {
+		t.Fatalf("allowed Wails preflight failed: code=%d hdr=%q", rr.Code, rr.Header().Get("Access-Control-Allow-Origin"))
+	}
+	badOpt := httptest.NewRequest("OPTIONS", "http://127.0.0.1:8520/api/console/api-keys", nil)
+	badOpt.Header.Set("Origin", "http://evil.example")
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, badOpt)
+	if rr.Code != http.StatusForbidden || rr.Header().Get("Access-Control-Allow-Origin") != "" {
+		t.Fatalf("foreign preflight must be rejected: code=%d hdr=%q", rr.Code, rr.Header().Get("Access-Control-Allow-Origin"))
+	}
+
+	// Foreign site cannot read or mutate the passwordless desktop console.
+	getEvil := httptest.NewRequest("GET", "http://127.0.0.1:8520/api/console/api-keys", nil)
+	getEvil.Header.Set("Origin", "http://evil.example")
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, getEvil)
+	if rr.Header().Get("Access-Control-Allow-Origin") != "" {
+		t.Fatalf("foreign GET must not receive CORS permission")
+	}
+	postEvil := httptest.NewRequest("POST", "http://127.0.0.1:8520/api/console/ai-toggle", strings.NewReader(`{"enabled":true}`))
+	postEvil.Header.Set("Origin", "http://evil.example")
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, postEvil)
+	if rr.Code != http.StatusForbidden {
+		t.Fatalf("foreign console POST must be rejected, got %d", rr.Code)
+	}
+	postWails := httptest.NewRequest("POST", "http://127.0.0.1:8520/api/console/ai-toggle", strings.NewReader(`{"enabled":true}`))
+	postWails.Header.Set("Origin", "http://wails.localhost")
+	postWails.Header.Set("Content-Type", "application/json")
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, postWails)
+	if rr.Code != http.StatusOK || rr.Header().Get("Access-Control-Allow-Origin") != "http://wails.localhost" {
+		t.Fatalf("Wails console POST failed: code=%d body=%s hdr=%q", rr.Code, rr.Body.String(), rr.Header().Get("Access-Control-Allow-Origin"))
+	}
+
+	// Skipping a password works; enabling one returns a desktop_token that the
+	// WebView can send back via header.
+	pwReq := httptest.NewRequest("POST", "http://127.0.0.1:8520/api/console/admin-password", strings.NewReader(`{"password":"desk-secret"}`))
+	pwReq.Header.Set("Origin", "http://wails.localhost")
+	pwReq.Header.Set("Content-Type", "application/json")
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, pwReq)
+	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), `"desktop_token"`) {
+		t.Fatalf("desktop enable password failed: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+	var setResp struct {
+		DesktopToken string `json:"desktop_token"`
+	}
+	_ = json.Unmarshal(rr.Body.Bytes(), &setResp)
+	if setResp.DesktopToken == "" {
+		t.Fatal("desktop enable password must return desktop_token")
+	}
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest("GET", "http://127.0.0.1:8520/api/console/api-keys", nil))
+	if rr.Code != http.StatusUnauthorized {
+		t.Fatalf("desktop console should require session after enabling password, got %d", rr.Code)
+	}
+	authed := httptest.NewRequest("GET", "http://127.0.0.1:8520/api/console/api-keys", nil)
+	authed.Header.Set("X-Juhe-Desktop-Session", setResp.DesktopToken)
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, authed)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("desktop header token rejected: %d %s", rr.Code, rr.Body.String())
+	}
+	delReq := httptest.NewRequest("DELETE", "http://127.0.0.1:8520/api/console/admin-password", nil)
+	delReq.Header.Set("Origin", "wails://wails")
+	delReq.Header.Set("X-Juhe-Desktop-Session", setResp.DesktopToken)
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, delReq)
+	if rr.Code != http.StatusOK || st.HasAdminPassword() {
+		t.Fatalf("desktop disable password failed: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestMCPFeatureSwitchAndProtocol(t *testing.T) {
+	s, st := newAuthTestServer(t)
+	if _, err := st.EnsureDefaultAPIKey("ag_test_mcp_key_1234567890"); err != nil {
+		t.Fatalf("seed api key: %v", err)
+	}
+	h := s.Handler()
+	callMCP := func(body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("POST", "http://127.0.0.1:8520/mcp", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		req.Header.Set("X-API-Key", "ag_test_mcp_key_1234567890")
+		rr := httptest.NewRecorder()
+		h.ServeHTTP(rr, req)
+		return rr
+	}
+
+	// Default off: MCP refuses even with a valid API key.
+	rr := callMCP(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}`)
+	if rr.Code != http.StatusForbidden || !strings.Contains(rr.Body.String(), `"ai_disabled":true`) {
+		t.Fatalf("MCP must be off by default: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+
+	// Missing API key still fails before the feature switch.
+	noKey := httptest.NewRequest("POST", "http://127.0.0.1:8520/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"ping"}`))
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, noKey)
+	if rr.Code != http.StatusUnauthorized {
+		t.Fatalf("MCP without API key must be 401, got %d", rr.Code)
+	}
+
+	// Enable AI via console toggle (passwordless server).
+	aiGuard := s.requireConsole(s.handleAIToggle)
+	rr = httptest.NewRecorder()
+	aiGuard(rr, httptest.NewRequest("POST", "http://nas.local:8520/api/console/ai-toggle", strings.NewReader(`{"enabled":true}`)))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("enable AI failed: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+
+	rr = callMCP(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}`)
+	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), `"protocolVersion":"2025-03-26"`) || !strings.Contains(rr.Body.String(), `"tools"`) {
+		t.Fatalf("initialize failed: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+	// Notifications must return 202 with no JSON-RPC body.
+	rr = callMCP(`{"jsonrpc":"2.0","method":"notifications/initialized"}`)
+	if rr.Code != http.StatusAccepted || strings.TrimSpace(rr.Body.String()) != "" {
+		t.Fatalf("notifications/initialized should be 202 empty: code=%d body=%q", rr.Code, rr.Body.String())
+	}
+	rr = callMCP(`{"jsonrpc":"2.0","id":2,"method":"ping"}`)
+	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), `"result":{}`) {
+		t.Fatalf("ping failed: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+	rr = callMCP(`{"jsonrpc":"2.0","id":3,"method":"tools/list"}`)
+	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), `"search_resources"`) || !strings.Contains(rr.Body.String(), `"verify_links"`) {
+		t.Fatalf("tools/list failed: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+
+	// Turning the switch off closes MCP again.
+	rr = httptest.NewRecorder()
+	aiGuard(rr, httptest.NewRequest("POST", "http://nas.local:8520/api/console/ai-toggle", strings.NewReader(`{"enabled":false}`)))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("disable AI failed: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+	rr = callMCP(`{"jsonrpc":"2.0","id":4,"method":"ping"}`)
+	if rr.Code != http.StatusForbidden {
+		t.Fatalf("MCP should be disabled again, got %d", rr.Code)
 	}
 }
 

@@ -335,6 +335,12 @@ func (s *Store) SetAdminPassword(plain string) error {
 	return s.setRawSetting("admin_password_hash", string(hash))
 }
 
+// ClearAdminPassword removes the configured admin password. Console protection
+// on non-fnOS platforms is optional, so the owner can turn it off explicitly.
+func (s *Store) ClearAdminPassword() error {
+	return s.setRawSetting("admin_password_hash", "")
+}
+
 // VerifyAdminPassword checks plain against the stored hash. When no password
 // hash exists (corrupted or tampered database) it refuses access instead of
 // falling back to passwordless mode.

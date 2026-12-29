@@ -8,7 +8,7 @@
 #
 # 可选环境变量：
 #   PORT=8520  自定义访问端口
-#   VERSION=1.0.2  指定版本（默认 latest）
+#   VERSION=1.0.3  指定版本（默认 latest）
 #   DATA_DIR=/path  原生安装的数据目录（默认 /var/lib/juhe-pan-search）
 #   INSTALL_DIR=/path  原生程序目录（默认 /opt/juhe-pan-search）
 
@@ -151,8 +151,7 @@ EOF
   fi
   cat <<EOF
 访问地址：http://${ip}:${PORT}/
-初始管理密码文件：${DATA_DIR}/initial_password.txt
-查看初始密码：sudo cat ${DATA_DIR}/initial_password.txt
+管理密码：默认免密，可在页面「设置 → 管理密码」中自行启用或关闭
 查看运行日志：sudo journalctl -u ${SERVICE_NAME} -f
 升级到最新版：重新执行本安装脚本
 卸载（保留数据）：sudo bash $0 uninstall
@@ -214,8 +213,7 @@ EOF
   fi
   cat <<EOF
 访问地址：http://${ip}:${PORT}/
-初始管理密码文件（宿主机）：${COMPOSE_DIR}/data/initial_password.txt
-查看初始密码：sudo cat ${COMPOSE_DIR}/data/initial_password.txt
+管理密码：默认免密，可在页面「设置 → 管理密码」中自行启用或关闭
 查看运行日志：cd ${COMPOSE_DIR} && ${compose_cmd[*]} logs -f
 更新镜像：cd ${COMPOSE_DIR} && ${compose_cmd[*]} pull && ${compose_cmd[*]} up -d
 EOF
@@ -250,7 +248,7 @@ case "$MODE" in
 
 环境变量：
   PORT=8520        自定义端口
-  VERSION=1.0.2    指定版本号（默认 latest）
+  VERSION=1.0.3    指定版本号（默认 latest）
   DATA_DIR=...     原生安装数据目录（默认 /var/lib/juhe-pan-search）
   INSTALL_DIR=...  原生安装程序目录（默认 /opt/juhe-pan-search）
 EOF

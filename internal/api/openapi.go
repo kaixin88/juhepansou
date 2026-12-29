@@ -116,8 +116,8 @@ func BuildOpenAPISpec(serverURL string) map[string]any {
 			},
 			"/mcp": map[string]any{
 				"post": map[string]any{
-					"summary":   "MCP JSON-RPC 2.0 工具端点",
-					"responses": map[string]any{"200": map[string]any{"description": "JSON-RPC 2.0 Response"}},
+					"summary":   "MCP JSON-RPC 2.0 工具端点（需 API Key；需在控制台「AI 调用」中开启，默认关闭）",
+					"responses": map[string]any{"200": map[string]any{"description": "JSON-RPC 2.0 Response"}, "403": map[string]any{"description": "AI 调用未开启"}},
 				},
 			},
 		},

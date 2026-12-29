@@ -14,7 +14,7 @@
 - 零登录、零 Cookie：不保存任何网盘账号，不调用用户 Cookie。
 - 服务端只提供链接与提取码，保存/转存/下载由用户在浏览器中完成。
 - 链接检测仅做匿名访问，不绕过验证码或反爬机制。
-- `/api/v1/*` 与 `/mcp` 始终要求 API Key；控制台始终要求管理密码会话（首次启动自动生成初始密码，见 `data/initial_password.txt` 或启动日志）；HTTP 默认仅监听 IPv4，IPv6 需在设置中显式开启。
+- `/api/v1/*` 与 `/mcp` 始终要求 API Key；控制台鉴权按平台区分：仅飞牛 FPK 版默认启用并强制管理密码（首次启动自动生成初始密码，见 `data/initial_password.txt` 或启动日志，不可关闭），Windows / macOS 桌面版、Docker 与独立 Linux 二进制默认免密、可在设置中自由启用或关闭；`/mcp` 另受 AI 调用开关控制（默认关闭），REST API 不受该开关影响；HTTP 默认仅监听 IPv4，IPv6 需在设置中显式开启。
 
 ---
 
@@ -163,7 +163,7 @@ GET/POST /api/v1/subscriptions/links
 POST /mcp                      JSON-RPC 2.0（search_resources / get_item / verify_links / list_sources / list_subscriptions / add_link_subscription）
 ```
 
-控制台接口（始终需要管理密码会话 Cookie）：
+控制台接口（已启用管理密码时需先登录；免密模式下可直接访问，桌面端跨源写请求仍校验 Origin 白名单）：
 
 ```
 GET/POST   /api/console/search[/stream]
@@ -171,13 +171,15 @@ POST       /api/console/verify
 GET        /api/console/stats
 GET/PUT    /api/console/plugins
 GET/PUT    /api/console/settings
-POST       /api/console/admin-password
+GET/POST   /api/console/ai-toggle      # 读取 / 切换 AI 调用（MCP）开关
+POST/PUT   /api/console/admin-password # 设置或修改管理密码
+DELETE     /api/console/admin-password # 关闭管理密码（仅非飞牛端）
 GET/POST   /api/console/subscriptions/links
 ```
 
 完整的参数与响应结构见 `GET /openapi.json`。
 
-桌面端鉴权补充：桌面模式（`appcore.Options{DesktopAuth: true}`）下 `/api/auth/status` 返回 `desktop: true`，`/api/auth/login` 除设置会话 Cookie 外额外返回 `desktop_token`；后续请求可用 `X-Juhe-Desktop-Session` 请求头携带该令牌。该请求头仅在桌面端启用时被接受，普通服务端部署不会识别它；桌面端 CORS 允许 Wails WebView 来源跨源访问本机回环端口。
+鉴权策略补充：`cmd/server/main.go` 默认 `defaultAdminPassword = "false"`，飞牛 FPK 构建时通过 `-ldflags "-X main.defaultAdminPassword=true"` 打开强制密码；`appcore.Open` 在强制模式下生成初始密码并写 `initial_password.txt`，在非飞牛端则从不自动设密，且会把 1.0.x 遗留的自动初始密码（存在 `initial_password.txt`）自动清理为免密，用户自行修改过的密码则保留。桌面端鉴权补充：桌面模式（`appcore.Options{DesktopAuth: true}`）下 `/api/auth/status` 返回 `desktop: true`，默认 `admin_password_enabled: false`（免密）；如用户手动启用密码，`/api/auth/login` 除设置会话 Cookie 外额外返回 `desktop_token`，后续请求可用 `X-Juhe-Desktop-Session` 请求头携带该令牌。该请求头仅在桌面端启用时被接受，普通服务端部署不会识别它；桌面端 CORS 仅允许 Wails WebView 来源（`http://wails.localhost`、`https://wails.localhost`、`wails://wails`），其他网页 Origin 的跨源请求与写操作均被拒绝。
 
 ---
 
@@ -191,9 +193,10 @@ web/src/
 ├─ types.ts                   # API 类型、平台与状态元数据
 └─ views/
    ├─ SearchView.vue          # 搜索、筛选、逐行结果列表
+   ├─ AICallView.vue          # AI 调用：MCP 开关、调用说明与提示词、客户端配置、连接测试
    ├─ SubscriptionsView.vue   # 分享地址收藏
    ├─ ApiKeysView.vue         # API Key 与接入示例
-   └─ SourcesSettingsView.vue # 设置页
+   └─ SourcesSettingsView.vue # 设置页（含 AI 调用开关、可启用/关闭的管理密码）
 ```
 
 界面约定：
@@ -233,7 +236,7 @@ docker build -f deploy/Dockerfile -t juhe-pan-search:local .
 或指定版本标签启动：
 
 ```bash
-IMAGE_TAG=1.0.2 docker compose up -d
+IMAGE_TAG=1.0.3 docker compose up -d
 ```
 
 多架构构建（本地已安装 buildx 时）：
@@ -262,7 +265,7 @@ GitHub Releases 需要上传：
 - `juhepansou-desktop-macos-universal.zip`、`juhepansou-desktop-macos-universal.dmg`：macOS 通用版（Intel + Apple Silicon）；
 - 源码压缩包由 GitHub 自动生成。
 
-Docker 镜像通过 GitHub Actions 使用 `GITHUB_TOKEN` 推送到 `ghcr.io/kaixin88/juhepansou`，标签包括 `latest`（main 分支）、版本 tag（如 `1.0.2` / `v1.0.2`）与 `sha-<短哈希>`。首次发布后需确认 GHCR 包可见性为 public，NAS 匿名拉取才可用。当前 1.0.2 发布的可拉取标签包括 `latest`、`1.0.2` 与 `v1.0.2`。
+Docker 镜像通过 GitHub Actions 使用 `GITHUB_TOKEN` 推送到 `ghcr.io/kaixin88/juhepansou`，标签包括 `latest`（main 分支）、版本 tag（如 `1.0.3` / `v1.0.3`）与 `sha-<短哈希>`。首次发布后需确认 GHCR 包可见性为 public，NAS 匿名拉取才可用。当前 1.0.3 发布的可拉取标签包括 `latest`、`1.0.3` 与 `v1.0.3`。
 
 注意事项：
 
@@ -278,15 +281,15 @@ Docker 镜像通过 GitHub Actions 使用 `GITHUB_TOKEN` 推送到 `ghcr.io/kaix
 
 架构要点：
 
-- `main()` 在调用 `wails.Run` 前同步执行后端初始化：`appcore.Open(cfg, appcore.Options{DesktopAuth: true})` 初始化 SQLite、管理密码、默认 API Key、来源、检测、聚合、订阅与后台任务，并额外启动一个**只绑定 `127.0.0.1:0`（随机回环端口）** 的本地 HTTP API 服务，复用 `core.Server.Handler()`。SSE 流式搜索、fetch 与跨源请求都走这个回环端口，不监听任何局域网或公网网卡；
+- `main()` 在调用 `wails.Run` 前同步执行后端初始化：`appcore.Open(cfg, appcore.Options{DesktopAuth: true})` 初始化 SQLite、默认 API Key、来源、检测、聚合、订阅与后台任务（桌面端不强制管理密码），并额外启动一个**只绑定 `127.0.0.1`** 的本地 HTTP API 服务，复用 `core.Server.Handler()`：默认优先监听固定端口 `8520`，被占用时回退 `127.0.0.1:0` 随机空闲端口，实际地址注入前端并在「AI 调用 / API 与密钥」页面显示，方便 AI 客户端稳定配置。SSE 流式搜索、fetch 与跨源请求都走这个回环端口，不监听任何局域网或公网网卡；
 - Wails AssetServer 仅负责提供内嵌前端：`/` 与 `/index.html` 读取 `webui.Assets()` 的 index.html 并注入 `window.__JUHE_DESKTOP__={apiBase,version,dataDir}`，其余静态资源请求转发给 `core.Server.Handler()`；
-- 前端 `web/src/api.ts` 在桌面模式下把所有 `/api/...` 请求发往注入的 `apiBase`（`credentials: 'omit'`），登录后把 `desktop_token` 存入 `localStorage` 的 `juhe_desktop_session`，后续请求带 `X-Juhe-Desktop-Session` 头；`web/src/main.ts` 全局拦截 `http/https/magnet` 的 `<a href>`，改用系统默认浏览器打开；
+- 前端 `web/src/api.ts` 在桌面模式下把所有 `/api/...` 请求发往注入的 `apiBase`（`credentials: 'omit'`）；若用户手动启用管理密码，登录后把 `desktop_token` 存入 `localStorage` 的 `juhe_desktop_session`，后续请求带 `X-Juhe-Desktop-Session` 头；`web/src/main.ts` 全局拦截 `http/https/magnet` 的 `<a href>`，改用系统默认浏览器打开；
 - 桌面模式下不显示 IPv6 公网监听设置卡片（`SourcesSettingsView.vue`）；
 - Wails 绑定了 `DesktopApp` 的三个方法：`GetVersion()`、`OpenDataDir()`、`OpenExternalURL(raw)`（仅允许 http/https/magnet）。
 
 数据目录：
 
-- Windows：`%APPDATA%\JuhePanSearch`（`juhe.db`、`initial_password.txt`、`desktop.log`）
+- Windows：`%APPDATA%\JuhePanSearch`（`juhe.db`、`desktop.log`；仅 1.0.x 自动设密遗留时有 `initial_password.txt`，升级后会自动清理为免密）
 - macOS：`~/Library/Application Support/JuhePanSearch`
 - 仍可用 `DATA_DIR` / `DB_PATH` / `CACHE_DIR` 环境变量覆盖，日志位于 `<DATA_DIR>/desktop.log`。
 
@@ -330,7 +333,7 @@ fnos/
    └─ wizard/                     # 空（无安装向导）
 ```
 
-- 构建：`pwsh -File fnos/build.ps1`，签名材料目录用 `FNOS_SIGN_DIR` 或 `-SignDir` 指定（内含 `fnpack.exe`、`developer.key`、`developer.crt`），产物输出到 `dist/JuhePanSearch.fpk`；`-NoSign` 仅用于本地调试。签名材料不进入仓库、暂存目录和产物（脚本会校验包内无 `*.key`、签名包含 `META-INF/*`）。
+- 构建：`pwsh -File fnos/build.ps1`，签名材料目录用 `FNOS_SIGN_DIR` 或 `-SignDir` 指定（内含 `fnpack.exe`、`developer.key`、`developer.crt`），产物输出到 `dist/JuhePanSearch.fpk`；-NoSign 仅用于本地调试。脚本交叉编译 FPK 内二进制时传入 `-ldflags "-s -w -X main.defaultAdminPassword=true"` 以启用飞牛强制管理密码，同时输出到 `dist/juhe-pan-search-linux-{amd64,arm64}` 的独立 Linux 二进制**不带**该标记（默认免密）。签名材料不进入仓库、暂存目录和产物（脚本会校验包内无 `*.key`、签名包含 `META-INF/*`）。
 - 运行：`cmd/main` 以 `HOST=0.0.0.0 PORT=${TRIM_SERVICE_PORT:-8520}` 启动 `bin/juhe-pan-search-linux-<arch>`，数据在 `${TRIM_PKGVAR}/data`（`juhe.db`）、日志 `${TRIM_PKGVAR}/server.log`（≥5MB 滚动 `.1`）、`umask 077`。
 - 升级：`upgrade_init` 停进程并把数据库备份到 `${TRIM_PKGVAR}/backup`（`sqlite3` 可用时 `.backup` 为 `juhe.db.<旧版本>.bak`，否则整目录复制到 `backup/<旧版本>/`）；数据库结构迁移由程序启动时幂等完成。
 - 卸载：`uninstall_init` 仅停进程，保留 `${TRIM_PKGVAR}` 下的数据。

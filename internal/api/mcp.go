@@ -20,7 +20,18 @@ type jsonRPCReq struct {
 
 func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "method not allowed"})
+		return
+	}
+	// AI (MCP) access is opt-in and off by default. The switch is managed from
+	// the console's "AI 调用" page or the settings page.
+	if cfg, err := s.store.GetSettings(); err != nil || !cfg.AIEnabled {
+		writeJSON(w, http.StatusForbidden, map[string]any{
+			"ok":          false,
+			"ai_disabled": true,
+			"error":       "AI 调用功能未开启，请在控制台「AI 调用」中开启",
+		})
 		return
 	}
 	var req jsonRPCReq
@@ -30,6 +41,12 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 			"id":      nil,
 			"error":   map[string]any{"code": -32700, "message": "parse error"},
 		})
+		return
+	}
+	// JSON-RPC notifications (no id), such as notifications/initialized, must
+	// not receive a JSON-RPC response; Streamable HTTP expects 202 Accepted.
+	if req.ID == nil && strings.HasPrefix(req.Method, "notifications/") {
+		w.WriteHeader(http.StatusAccepted)
 		return
 	}
 
@@ -50,17 +67,25 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 
 	switch req.Method {
 	case "initialize":
+		var p struct {
+			ProtocolVersion string `json:"protocolVersion"`
+		}
+		_ = json.Unmarshal(req.Params, &p)
+		pv := strings.TrimSpace(p.ProtocolVersion)
+		if pv == "" || len(pv) > 32 {
+			pv = "2024-11-05"
+		}
 		reply(map[string]any{
-			"protocolVersion": "2024-11-05",
+			"protocolVersion": pv,
 			"capabilities": map[string]any{
 				"tools": map[string]any{},
 			},
 			"serverInfo": map[string]any{
 				"name":    "juhe-pan-search",
-				"version": "1.0.0",
+				"version": "1.0.3",
 			},
 		})
-	case "notifications/initialized":
+	case "ping":
 		reply(map[string]any{})
 	case "tools/list":
 		reply(map[string]any{

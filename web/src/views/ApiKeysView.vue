@@ -226,8 +226,8 @@ onMounted(loadKeys)
           </div>
           <h2 class="text-xl sm:text-2xl font-bold tracking-tight">API 密钥 · OpenAPI · MCP</h2>
           <p class="text-sm text-slate-500 dark:text-slate-400 max-w-2xl leading-relaxed">
-            为 NAS 服务端暴露统一检索能力。除健康检查 <code class="px-1.5 py-0.5 rounded bg-slate-500/10 text-xs">/api/v1/health</code> 外，所有 <code class="px-1.5 py-0.5 rounded bg-slate-500/10 text-xs">/api/v1/*</code> 与
-            <code class="px-1.5 py-0.5 rounded bg-slate-500/10 text-xs">/mcp</code> 请求均强制校验 API Key，避免未经授权调用或链路滥用。
+            为 NAS、Linux 服务端与 Windows / macOS 桌面版提供统一的检索能力。除健康检查 <code class="px-1.5 py-0.5 rounded bg-slate-500/10 text-xs">/api/v1/health</code> 外，所有 <code class="px-1.5 py-0.5 rounded bg-slate-500/10 text-xs">/api/v1/*</code> 与
+            <code class="px-1.5 py-0.5 rounded bg-slate-500/10 text-xs">/mcp</code> 请求均强制校验 API Key；其中 <code class="px-1.5 py-0.5 rounded bg-slate-500/10 text-xs">/mcp</code> 还需先在左侧「AI 调用」中开启（默认关闭），REST 接口不受该开关影响。
           </p>
         </div>
         <div class="flex items-center gap-2 shrink-0">
@@ -307,7 +307,7 @@ onMounted(loadKeys)
       <div class="mt-3 flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400">
         <ShieldCheck class="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
         <span>
-          此页面仅在局域网控制台内展示完整密钥（启用管理密码后需先登录）；对外分发时建议为不同客户端分别创建独立密钥，便于单独轮换或撤销。
+          此页面仅在管理控制台内展示完整密钥（飞牛端或手动启用管理密码后需先登录）；请勿在公用设备上暴露，对外分发时建议为不同客户端分别创建独立密钥，便于单独轮换或撤销。MCP 的客户端配置与 AI 提示词可在左侧「AI 调用」一键复制。
         </span>
       </div>
     </section>

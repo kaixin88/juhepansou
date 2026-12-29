@@ -283,6 +283,8 @@ type AppSettings struct {
 	Pan99Enabled   bool   `json:"pan99_enabled"`
 	Pan99BaseURL   string `json:"pan99_base_url"`
 	Pan99TimeoutMS int    `json:"pan99_timeout_ms"`
+	// AIEnabled controls the MCP endpoint used by AI assistants. Off by default.
+	AIEnabled bool `json:"ai_enabled"`
 }
 
 // DefaultSettings returns opinionated defaults matching PRD v1.0.
@@ -300,6 +302,7 @@ func DefaultSettings() AppSettings {
 		Pan99Enabled:         true,
 		Pan99BaseURL:         "https://api.99pan.cn",
 		Pan99TimeoutMS:       18000,
+		AIEnabled:            false,
 	}
 }
 

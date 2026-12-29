@@ -57,11 +57,16 @@ func (m *ipv6Manager) Close() {
 	_ = m.Set(false)
 }
 
+// defaultAdminPassword is "false" for regular builds and set to "true" via
+// -ldflags -X only when building the fnOS FPK binaries. Only the fnOS edition
+// enables an admin password by default; desktop, Linux and Docker are passwordless.
+var defaultAdminPassword = "false"
+
 func main() {
 	cfg := config.Load()
 	log.Printf("[聚合网盘搜索] 启动中... 数据目录=%s", cfg.DataDir)
 
-	core, err := appcore.Open(cfg, appcore.Options{})
+	core, err := appcore.Open(cfg, appcore.Options{RequireAdminPassword: defaultAdminPassword == "true"})
 	if err != nil {
 		log.Fatalf("%v", err)
 	}
@@ -101,11 +106,16 @@ func main() {
 		if err := v6.Set(true); err != nil {
 			log.Printf("[聚合网盘搜索] 已保存的设置要求开启 IPv6 监听，但绑定失败: %v", err)
 		} else {
-			log.Printf("[聚合网盘搜索] 已按设置开启 IPv6 监听 [::]:%d（风险提示：局域网及公网 IPv6 设备可能直接访问本服务，请确保已修改管理密码）", cfg.Port)
+			log.Printf("[聚合网盘搜索] 已按设置开启 IPv6 监听 [::]:%d（风险提示：局域网及公网 IPv6 设备可能直接访问本服务，请确保已设置管理密码或仅在可信局域网使用）", cfg.Port)
 		}
 	}
-	log.Printf("[聚合网盘搜索] 控制台已启用管理密码保护；对外 API / MCP 默认已启用 API Key 保护，当前默认密钥: %s", core.DefaultKey)
-	log.Printf("[聚合网盘搜索] 完整密钥与调用示例请在登录控制台后打开 Web UI →「API 与密钥」页面查看")
+	if core.Server.ConsolePasswordEnabled() {
+		log.Printf("[聚合网盘搜索] 控制台已启用管理密码保护；对外 API 默认已启用 API Key 保护，当前默认密钥: %s", core.DefaultKey)
+		log.Printf("[聚合网盘搜索] 完整密钥与调用示例请在登录控制台后打开 Web UI →「API 与密钥」页面查看；AI 调用默认关闭，可在「AI 调用」中开启")
+	} else {
+		log.Printf("[聚合网盘搜索] 控制台当前无需管理密码（仅飞牛端默认启用，可在「设置」中手动开启）；对外 API 默认已启用 API Key 保护，当前默认密钥: %s", core.DefaultKey)
+		log.Printf("[聚合网盘搜索] 完整密钥与调用示例请打开 Web UI →「API 与密钥」页面查看；AI 调用默认关闭，可在「AI 调用」中开启")
+	}
 
 	go func() {
 		if err := httpSrv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {

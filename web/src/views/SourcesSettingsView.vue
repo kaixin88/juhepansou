@@ -5,6 +5,7 @@ import {
   Save,
   Lock,
   Shield,
+  Bot,
   Eye,
   EyeOff,
   RefreshCw,
@@ -12,11 +13,16 @@ import {
   AlertTriangle,
   Sparkles,
 } from 'lucide-vue-next'
-import { apiFetch, AuthRequiredError, isDesktop } from '../api'
+import { apiFetch, AuthRequiredError, clearDesktopToken, isDesktop, setDesktopToken } from '../api'
 import type { AppSettings } from '../types'
+
+const { passwordForced = false } = defineProps<{
+  passwordForced?: boolean
+}>()
 
 const emit = defineEmits<{
   (e: 'auth-required'): void
+  (e: 'password-changed', enabled: boolean): void
 }>()
 
 const loading = ref(false)
@@ -38,6 +44,7 @@ const newPassword = ref('')
 const confirmPassword = ref('')
 const showPassword = ref(false)
 const savingPassword = ref(false)
+const savingAI = ref(false)
 
 async function loadSettings() {
   loading.value = true
@@ -75,7 +82,7 @@ function onToggleListenIPv6(e: Event) {
   const el = e.target as HTMLInputElement
   if (el.checked) {
     const ok = window.confirm(
-      '开启后本服务会同时监听所有 IPv6 地址（包括公网 IPv6），局域网和公网 IPv6 设备都可能直接访问本服务端口，存在服务暴露风险。\n\n请确认已修改默认管理密码并了解相关风险，仍要开启吗？'
+      '开启后本服务会同时监听所有 IPv6 地址（包括公网 IPv6），局域网和公网 IPv6 设备都可能直接访问本服务端口，存在服务暴露风险。\n\n建议先设置管理密码（飞牛端已默认启用）并确认了解相关风险，仍要开启吗？'
     )
     if (!ok) {
       el.checked = false
@@ -88,21 +95,62 @@ function onToggleListenIPv6(e: Event) {
 async function applyAdminPassword(password: string) {
   savingPassword.value = true
   try {
-    const res = await apiFetch<{ ok: boolean; admin_password_enabled: boolean }>(
+    const res = await apiFetch<{ ok: boolean; admin_password_enabled: boolean; desktop_token?: string }>(
       '/api/console/admin-password',
       { method: 'POST', body: JSON.stringify({ password }) }
     )
+    if (res.desktop_token) setDesktopToken(res.desktop_token)
     if (settings.value) {
       settings.value.admin_password_enabled = !!res.admin_password_enabled
     }
     newPassword.value = ''
     confirmPassword.value = ''
+    emit('password-changed', true)
     showToast('管理密码已更新')
   } catch (e: any) {
     if (e instanceof AuthRequiredError) emit('auth-required')
     else showToast(e?.message || '操作失败', true)
   } finally {
     savingPassword.value = false
+  }
+}
+
+async function disableAdminPassword() {
+  if (!window.confirm('关闭后，局域网内任何设备无需登录即可访问控制台、查看完整 API 密钥并修改设置。确定关闭管理密码吗？')) return
+  savingPassword.value = true
+  try {
+    await apiFetch<{ ok: boolean }>('/api/console/admin-password', { method: 'DELETE' })
+    clearDesktopToken()
+    if (settings.value) settings.value.admin_password_enabled = false
+    emit('password-changed', false)
+    showToast('已关闭管理密码，当前免密访问')
+  } catch (e: any) {
+    if (e instanceof AuthRequiredError) emit('auth-required')
+    else showToast(e?.message || '操作失败', true)
+  } finally {
+    savingPassword.value = false
+  }
+}
+
+async function toggleAI(e: Event) {
+  const el = e.target as HTMLInputElement
+  if (!settings.value || savingAI.value) return
+  const target = el.checked
+  savingAI.value = true
+  try {
+    const res = await apiFetch<{ ok: boolean; ai_enabled: boolean }>('/api/console/ai-toggle', {
+      method: 'POST',
+      body: JSON.stringify({ enabled: target }),
+    })
+    settings.value.ai_enabled = !!res.ai_enabled
+    el.checked = settings.value.ai_enabled
+    showToast(settings.value.ai_enabled ? 'AI 调用已开启' : 'AI 调用已关闭')
+  } catch (e: any) {
+    el.checked = settings.value.ai_enabled
+    if (e instanceof AuthRequiredError) emit('auth-required')
+    else showToast(e?.message || '操作失败', true)
+  } finally {
+    savingAI.value = false
   }
 }
 
@@ -201,7 +249,7 @@ onMounted(loadSettings)
                   <span>允许 IPv6 访问（默认关闭）</span>
                 </div>
                 <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                  关闭时仅监听 IPv4。开启后会同时监听本机所有 IPv6 地址（包括公网 IPv6），局域网和公网 IPv6 设备都可能直接访问本服务端口，存在服务暴露风险。请先修改默认管理密码，并确认路由器与防火墙策略后再开启。
+                  关闭时仅监听 IPv4。开启后会同时监听本机所有 IPv6 地址（包括公网 IPv6），局域网和公网 IPv6 设备都可能直接访问本服务端口，存在服务暴露风险。建议先设置管理密码（飞牛端已默认启用），并确认路由器与防火墙策略后再开启。
                 </p>
               </div>
               <input
@@ -221,17 +269,72 @@ onMounted(loadSettings)
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="flex items-center gap-3">
           <div
-            class="h-10 w-10 rounded-2xl flex items-center justify-center bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"
+            class="h-10 w-10 rounded-2xl flex items-center justify-center"
+            :class="settings.ai_enabled ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300' : 'bg-slate-500/10 text-slate-500 dark:text-slate-400'"
+          >
+            <Bot class="h-5 w-5" />
+          </div>
+          <div>
+            <h3 class="font-bold text-base flex items-center gap-2">
+              <span>AI 调用（MCP 服务）</span>
+              <span
+                class="text-[11px] px-2 py-0.5 rounded-full border font-medium"
+                :class="settings.ai_enabled ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20' : 'bg-slate-500/10 text-slate-500 border-slate-500/20'"
+              >
+                {{ settings.ai_enabled ? '已开启' : '已关闭' }}
+              </span>
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              允许 AI 助手（如 Claude、Cursor、Cherry Studio 等）通过 MCP 接口直接搜索资源并检验优选。默认关闭，开启后可在左侧「AI 调用」获取配置与提示词。
+            </p>
+            <p class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
+              此开关仅控制 <code class="font-mono">/mcp</code>；REST 接口 <code class="font-mono">/api/v1</code> 仍由 API 密钥校验，不受影响。
+            </p>
+          </div>
+        </div>
+        <label class="flex items-center gap-2.5 text-sm cursor-pointer shrink-0">
+          <span class="text-xs text-slate-500 dark:text-slate-400">{{ savingAI ? '处理中...' : '启用 AI 调用' }}</span>
+          <input
+            type="checkbox"
+            :checked="settings.ai_enabled"
+            @change="toggleAI"
+            :disabled="savingAI"
+            class="w-4 h-4 rounded shrink-0"
+          />
+        </label>
+      </div>
+    </section>
+
+    <section v-if="settings" class="glass-card rounded-2xl p-3.5 sm:p-4 space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div
+            class="h-10 w-10 rounded-2xl flex items-center justify-center"
+            :class="settings.admin_password_enabled ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-600 dark:text-amber-300'"
           >
             <Lock class="h-5 w-5" />
           </div>
           <div>
-            <h3 class="font-bold text-base">管理密码（访问保护已开启）</h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <h3 class="font-bold text-base flex items-center gap-2">
+              <span>管理密码（{{ settings.admin_password_enabled ? (passwordForced ? '飞牛端默认启用' : '已启用') : '未启用' }}）</span>
+              <span
+                class="text-[11px] px-2 py-0.5 rounded-full border font-medium"
+                :class="settings.admin_password_enabled ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20' : 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20'"
+              >
+                {{ settings.admin_password_enabled ? '访问保护已开启' : '当前免密访问' }}
+              </span>
+            </h3>
+            <p v-if="settings.admin_password_enabled" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               未登录无法查看完整 API 密钥，也不能修改设置、订阅与收藏。管理密码只保护本控制台，不影响对外 API 的密钥校验。
             </p>
-            <p class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
-              首次安装的初始密码见应用数据目录 initial_password.txt 或应用日志；修改密码后该文件会自动删除。
+            <p v-else class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              当前无需登录即可访问控制台、查看完整 API 密钥并修改设置。可在此设置管理密码加强局域网访问保护，之后也能随时关闭。
+            </p>
+            <p v-if="settings.admin_password_enabled && passwordForced" class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
+              飞牛 FPK 版默认强制启用管理密码且不可关闭。首次安装的初始密码见应用数据目录 initial_password.txt 或应用日志；修改密码后该文件会自动删除。
+            </p>
+            <p v-else-if="settings.admin_password_enabled" class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
+              密码仅保存在本机数据库中（哈希存储）。如遗忘，可删除数据目录 juhe.db 中 settings 表的 admin_password_hash 记录后重启恢复免密。
             </p>
           </div>
         </div>
@@ -240,7 +343,7 @@ onMounted(loadSettings)
       <form @submit.prevent="submitSetPassword" class="flex flex-col sm:flex-row gap-2.5 sm:items-end">
         <div class="flex-1 relative">
           <label class="block text-xs text-slate-500 mb-1">
-            修改管理密码
+            {{ settings.admin_password_enabled ? '修改管理密码' : '设置管理密码' }}
           </label>
           <input
             v-model="newPassword"
@@ -270,7 +373,16 @@ onMounted(loadSettings)
         </div>
         <button type="submit" :disabled="savingPassword" class="btn-primary shrink-0 py-2.5">
           <Shield class="h-4 w-4" />
-          <span>{{ savingPassword ? '处理中...' : '更新密码' }}</span>
+          <span>{{ savingPassword ? '处理中...' : (settings.admin_password_enabled ? '更新密码' : '启用管理密码') }}</span>
+        </button>
+        <button
+          v-if="settings.admin_password_enabled && !passwordForced"
+          type="button"
+          @click="disableAdminPassword"
+          :disabled="savingPassword"
+          class="btn-secondary shrink-0 py-2.5"
+        >
+          <span>关闭管理密码</span>
         </button>
       </form>
     </section>

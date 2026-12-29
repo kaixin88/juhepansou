@@ -87,19 +87,32 @@ foreach ($rel in $textFiles) {
 }
 
 # 4. 交叉编译 linux amd64 + arm64，写入暂存目录 app\bin
+#    飞牛 FPK 专用二进制通过 -X main.defaultAdminPassword=true 默认启用管理密码；
+#    同时输出不带该标记的独立 Linux 二进制到 dist\，供 install.sh / Release 使用（默认免密）。
+$fnosLdflags = '-s -w -X main.defaultAdminPassword=true'
+$linuxLdflags = '-s -w'
 $saved = @{}
 foreach ($k in @('GOOS', 'GOARCH', 'CGO_ENABLED')) { $saved[$k] = [Environment]::GetEnvironmentVariable($k, 'Process') }
 try {
     foreach ($arch in @('amd64', 'arm64')) {
         $env:GOOS = 'linux'; $env:GOARCH = $arch; $env:CGO_ENABLED = '0'
         $out = Join-Path $Stage ("app\bin\juhe-pan-search-linux-$arch")
-        Write-Host "Building linux/$arch -> $out"
+        Write-Host "Building fnOS linux/$arch -> $out"
         Push-Location $Root
         try {
-            & $go build -trimpath -ldflags '-s -w' -o $out ./cmd/server
+            & $go build -trimpath -ldflags $fnosLdflags -o $out ./cmd/server
             if ($LASTEXITCODE -ne 0) { throw "go build linux/$arch 失败，exit=$LASTEXITCODE" }
         } finally { Pop-Location }
         if (!(Test-Path -LiteralPath $out -PathType Leaf)) { throw "未生成二进制：$out" }
+
+        $releaseOut = Join-Path $Dist ("juhe-pan-search-linux-$arch")
+        Write-Host "Building standalone linux/$arch -> $releaseOut"
+        Push-Location $Root
+        try {
+            & $go build -trimpath -ldflags $linuxLdflags -o $releaseOut ./cmd/server
+            if ($LASTEXITCODE -ne 0) { throw "go build standalone linux/$arch 失败，exit=$LASTEXITCODE" }
+        } finally { Pop-Location }
+        if (!(Test-Path -LiteralPath $releaseOut -PathType Leaf)) { throw "未生成二进制：$releaseOut" }
     }
 } finally {
     foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k], 'Process') }
