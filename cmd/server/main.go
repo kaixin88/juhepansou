@@ -66,7 +66,17 @@ func main() {
 	cfg := config.Load()
 	log.Printf("[聚合网盘搜索] 启动中... 数据目录=%s", cfg.DataDir)
 
-	core, err := appcore.Open(cfg, appcore.Options{RequireAdminPassword: defaultAdminPassword == "true"})
+	isFnOS := defaultAdminPassword == "true"
+	edition := os.Getenv("JUHE_EDITION")
+	if edition == "" {
+		edition = "linux"
+	}
+	core, err := appcore.Open(cfg, appcore.Options{
+		RequireAdminPassword: isFnOS,
+		Edition:              edition,
+		StagedUpdate:         os.Getenv("JUHE_STAGED_UPDATE") == "1",
+		DisableUpdater:       isFnOS,
+	})
 	if err != nil {
 		log.Fatalf("%v", err)
 	}
@@ -100,6 +110,18 @@ func main() {
 	}
 	v6 := &ipv6Manager{srv: httpSrv, addr: net.JoinHostPort("::", strconv.Itoa(cfg.Port))}
 	core.Server.SetIPv6Controller(v6.Set)
+	if core.Updater != nil && !isFnOS {
+		core.Updater.SetRestartFunc(func() {
+			go func() {
+				ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+				defer cancel()
+				v6.Close()
+				_ = httpSrv.Shutdown(ctx)
+				core.Close()
+				os.Exit(0)
+			}()
+		})
+	}
 
 	log.Printf("[聚合网盘搜索] 已监听 http://%s (IPv4；IPv6 访问默认关闭，可在 Web UI「系统设置」中开启)", addr)
 	if settings.ListenIPv6 {

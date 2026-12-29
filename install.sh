@@ -8,7 +8,7 @@
 #
 # 可选环境变量：
 #   PORT=8520  自定义访问端口
-#   VERSION=1.1.0  指定版本（默认 latest）
+#   VERSION=1.2.0  指定版本（默认 latest）
 #   DATA_DIR=/path  原生安装的数据目录（默认 /var/lib/juhe-pan-search）
 #   INSTALL_DIR=/path  原生程序目录（默认 /opt/juhe-pan-search）
 
@@ -25,6 +25,11 @@ TZ="${TZ:-Asia/Shanghai}"
 SERVICE_NAME="${SERVICE_NAME:-juhe-pan-search}"
 SERVICE_USER="${SERVICE_USER:-juhe-pan-search}"
 MODE="${1:-native}"
+GITHUB_PROXIES=(
+  "https://gh-proxy.com/"
+  "https://gh-proxy.org/"
+  "https://hk.gh-proxy.com/"
+)
 
 log()  { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[!]\033[0m %s\n' "$*"; }
@@ -57,6 +62,52 @@ release_url() {
   fi
 }
 
+# 并发测速直连与多个 GitHub 镜像节点，按响应速度从快到慢依次下载。
+download_fast() {
+  local target="$1" out="$2"
+  local tmpdir idx u res sec code ok chosen
+  tmpdir="$(mktemp -d)"
+  local urls=("$target") p
+  for p in "${GITHUB_PROXIES[@]}"; do
+    urls+=("${p}${target}")
+  done
+  : > "${tmpdir}/rank"
+  idx=0
+  for u in "${urls[@]}"; do
+    idx=$((idx + 1))
+    res="$(curl -sL --range 0-65535 -o /dev/null -w '%{time_total} %{http_code}' --connect-timeout 3 --max-time 5 "$u" 2>/dev/null || true)"
+    sec="${res%% *}"
+    code="${res##* }"
+    if [ "${code}" = "200" ] || [ "${code}" = "206" ]; then
+      printf '%s %s %s\n' "${sec}" "${idx}" "${u}" >> "${tmpdir}/rank"
+    fi
+  done
+  ok=0
+  chosen=""
+  while read -r _ _ u; do
+    [ -n "$u" ] || continue
+    if curl -fL --retry 2 --connect-timeout 15 --max-time 300 -o "$out" "$u" && [ -s "$out" ]; then
+      ok=1
+      chosen="$u"
+      break
+    fi
+  done < <(sort -n "${tmpdir}/rank" 2>/dev/null || true)
+  if [ "${ok}" -ne 1 ]; then
+    for u in "${urls[@]}"; do
+      if curl -fL --retry 2 --connect-timeout 15 --max-time 300 -o "$out" "$u" && [ -s "$out" ]; then
+        ok=1
+        chosen="$u"
+        break
+      fi
+    done
+  fi
+  rm -rf "${tmpdir}"
+  if [ "${ok}" -eq 1 ]; then
+    log "已通过节点下载：${chosen}" >&2
+  fi
+  [ "${ok}" -eq 1 ]
+}
+
 install_native() {
   need_root "$@"
   ensure_curl
@@ -75,12 +126,27 @@ install_native() {
   log "下载 Linux ${arch} 程序：${url}"
   tmp="$(mktemp)"
   trap 'rm -f "${tmp:-}"' EXIT
-  curl -fL --retry 3 --connect-timeout 20 --max-time 300 -o "$tmp" "$url" \
+  download_fast "$url" "$tmp" \
     || die "下载失败，请检查网络后重试（或指定 VERSION 环境变量）。"
   [ -s "$tmp" ] || die "下载的文件为空：${url}"
 
   install -d -m 0755 "$INSTALL_DIR"
   install -m 0755 "$tmp" "${INSTALL_DIR}/${APP_NAME}"
+  # A fresh install/reinstall always takes the newly installed binary; any
+  # previously staged in-app update is superseded.
+  rm -f "${DATA_DIR}/bin/${APP_NAME}" "${DATA_DIR}/bin/VERSION"
+
+  # Wrapper lets future in-app upgrades stage <DataDir>/bin/juhe-pan-search and
+  # take effect simply by restarting the systemd service.
+  cat > "${INSTALL_DIR}/run.sh" <<EOF
+#!/bin/sh
+DATA_DIR="\${DATA_DIR:-${DATA_DIR}}"
+if [ -x "\$DATA_DIR/bin/${APP_NAME}" ]; then
+  exec "\$DATA_DIR/bin/${APP_NAME}"
+fi
+exec "${INSTALL_DIR}/${APP_NAME}"
+EOF
+  chmod 0755 "${INSTALL_DIR}/run.sh"
 
   if ! id -u "$SERVICE_USER" >/dev/null 2>&1; then
     if command -v useradd >/dev/null 2>&1; then
@@ -112,8 +178,10 @@ Environment="TZ=${TZ}"
 Environment="DATA_DIR=${DATA_DIR}"
 Environment="DB_PATH=${DATA_DIR}/juhe.db"
 Environment="CACHE_DIR=${DATA_DIR}/cache"
-ExecStart=${INSTALL_DIR}/${APP_NAME}
-Restart=on-failure
+Environment="JUHE_EDITION=linux"
+Environment="JUHE_STAGED_UPDATE=1"
+ExecStart=${INSTALL_DIR}/run.sh
+Restart=always
 RestartSec=3
 NoNewPrivileges=true
 PrivateTmp=true
@@ -153,7 +221,8 @@ EOF
 访问地址：http://${ip}:${PORT}/
 管理密码：默认免密，可在页面「设置 → 管理密码」中自行启用或关闭
 查看运行日志：sudo journalctl -u ${SERVICE_NAME} -f
-升级到最新版：重新执行本安装脚本
+检查与升级：打开 Web 页面「设置 → 版本更新」可一键检测并升级
+手动升级旧版：重新执行本安装脚本
 卸载（保留数据）：sudo bash $0 uninstall
 EOF
 }
@@ -176,7 +245,7 @@ install_docker() {
   local compose_file="${COMPOSE_DIR}/docker-compose.yml"
   if [ ! -f "$compose_file" ]; then
     log "下载 docker-compose.yml 到 ${compose_file}"
-    curl -fsSL --retry 3 "https://raw.githubusercontent.com/${REPO}/main/docker-compose.yml" -o "$compose_file" \
+    download_fast "https://raw.githubusercontent.com/${REPO}/main/docker-compose.yml" "$compose_file" \
       || die "下载 docker-compose.yml 失败，请检查网络。"
   else
     log "使用已有的 ${compose_file}"
@@ -215,7 +284,8 @@ EOF
 访问地址：http://${ip}:${PORT}/
 管理密码：默认免密，可在页面「设置 → 管理密码」中自行启用或关闭
 查看运行日志：cd ${COMPOSE_DIR} && ${compose_cmd[*]} logs -f
-更新镜像：cd ${COMPOSE_DIR} && ${compose_cmd[*]} pull && ${compose_cmd[*]} up -d
+检查与升级：打开 Web 页面「设置 → 版本更新」可一键检测并升级（v1.2.0+ 容器）
+手动更新镜像：cd ${COMPOSE_DIR} && ${compose_cmd[*]} pull && ${compose_cmd[*]} up -d
 EOF
 }
 
@@ -225,7 +295,7 @@ uninstall_native() {
     systemctl disable --now "$SERVICE_NAME" >/dev/null 2>&1 || true
   fi
   rm -f "/etc/systemd/system/${SERVICE_NAME}.service"
-  rm -f "${INSTALL_DIR}/${APP_NAME}"
+  rm -f "${INSTALL_DIR}/${APP_NAME}" "${INSTALL_DIR}/run.sh"
   if command -v systemctl >/dev/null 2>&1; then
     systemctl daemon-reload >/dev/null 2>&1 || true
   fi
@@ -248,7 +318,7 @@ case "$MODE" in
 
 环境变量：
   PORT=8520        自定义端口
-  VERSION=1.1.0    指定版本号（默认 latest）
+  VERSION=1.2.0    指定版本号（默认 latest）
   DATA_DIR=...     原生安装数据目录（默认 /var/lib/juhe-pan-search）
   INSTALL_DIR=...  原生安装程序目录（默认 /opt/juhe-pan-search）
 EOF

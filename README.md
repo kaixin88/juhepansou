@@ -55,6 +55,7 @@
 | 体验 | 说明 |
 | --- | --- |
 | **一次搜多个来源** | 默认启用 10 个搜索源，一次搜索聚合多个公开来源的结果（仅网盘分享链接） |
+| **搜索源可配置** | 搜索源地址与优先级保存在仓库 `catalog/sources.json`，云端每日检测更新；默认 99盘 一级、其余二级，可在「设置」随时开关或调整等级，搜索结果页也能按单个搜索源筛选 |
 | **只展示有效链接** | 每条链接都会先检测，确认可用的才会出现在结果里；失效或无法确认的不展示 |
 | **点击标题直接打开** | 结果点开就是网盘官方页面，提取码自动带入并复制，保存/下载由你在浏览器里完成 |
 | **支持常见网盘** | 夸克、百度、UC、移动云盘、阿里云盘、115、123、天翼、迅雷、PikPak、直链（仅支持网盘分享链接，不搜索磁力） |
@@ -94,7 +95,8 @@
 2. 程序依赖系统自带的 WebView2 Runtime（Windows 11 和大部分 Windows 10 已自带）。如果启动时提示缺少 WebView2，按弹窗提示安装 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) 后再打开；
 3. 首次运行如果出现 Windows SmartScreen 提示，点「更多信息 → 仍要运行」；
 4. 桌面版默认**无需管理密码**，启动后直接进入界面；数据保存在 `%APPDATA%\JuhePanSearch`。如担心他人使用你的电脑，可在「设置 → 管理密码」手动设置密码，也可随时关闭；
-5. 如已设置密码并忘记，可打开数据目录，用 SQLite 工具删除 `juhe.db` 中 `settings` 表的 `admin_password_hash` 记录后重启，即恢复免密。
+5. 如已设置密码并忘记，可打开数据目录，用 SQLite 工具删除 `juhe.db` 中 `settings` 表的 `admin_password_hash` 记录后重启，即恢复免密；
+6. **自动更新**：应用每天首次打开会自动检测 GitHub Releases（多个国内镜像节点竞速），发现新版本后在「设置 → 版本更新」点「立即升级」，下载并校验完成后会退出并自动替换重启，无需手动重装。
 
 **macOS 使用说明**
 
@@ -105,7 +107,8 @@
    xattr -dr com.apple.quarantine /Applications/juhepansou.app
    ```
 4. 数据目录是 `~/Library/Application Support/JuhePanSearch`，桌面版默认**无需管理密码**，启动即用；可在「设置」中按需启用或关闭管理密码；
-5. 应用同时包含 Intel（x86_64）与 Apple Silicon（arm64）架构，会自动以原生架构运行。
+5. 应用同时包含 Intel（x86_64）与 Apple Silicon（arm64）架构，会自动以原生架构运行；
+6. **自动更新**：每天首次打开自动检测 GitHub Releases（多镜像节点测速），在「设置 → 版本更新」点「立即升级」后自动下载校验、替换 `.app` 并重新打开。
 
 > 桌面版的后端服务只监听本机 `127.0.0.1`，默认优先使用固定端口 `8520`（被占用时自动回退到随机空闲端口，以「AI 调用 / API 与密钥」页面显示的地址为准），不监听局域网或公网网卡，也不提供 IPv6 公网监听选项；管理密码默认不启用，可在「设置」中自行开启或关闭。桌面版内置 MCP 服务，开启「AI 调用」后，AI 客户端可直接连接 `http://127.0.0.1:8520/mcp`（如回退随机端口，按页面实际地址填写）。
 
@@ -164,6 +167,8 @@ volumes:
 > 想直接映射到 NAS 的共享文件夹方便备份，把 `- juhe-data:/app/data` 换成 `- /你的共享目录/juhe-pan-search:/app/data` 即可。
 >
 > 公网环境不要直接把端口暴露到互联网；确有需要请放在 HTTPS 反向代理之后，并保持开启管理密码。
+>
+> 升级：v1.2.0 起镜像内置自动升级支持，可在「设置 → 版本更新」一键升级（新版本程序会暂存到持久化数据卷 `/app/data/bin`，容器重启后自动改用新版本，无需手动拉镜像）。请保持 Compose 中的 `restart: unless-stopped`；从 v1.1.0 或更早版本升级时，需先在 NAS 上执行一次 `docker compose pull && docker compose up -d`（或删除旧容器后重新拉取部署），之后即可应用内一键升级。
 
 ### Linux 原生一键安装（systemd）
 
@@ -200,6 +205,8 @@ sudo bash /tmp/juhe-install.sh docker
 # 卸载（保留数据目录）：
 sudo bash /tmp/juhe-install.sh uninstall
 ```
+
+> 升级：v1.2.0 起脚本会生成 `run.sh` 启动包装并设置 `JUHE_STAGED_UPDATE=1`，systemd 服务可在「设置 → 版本更新」一键升级并自动重启；从旧版脚本安装的环境需重新执行一次 `sudo bash install.sh` 更新启动脚本，之后即可应用内一键升级。
 
 ## 第一次打开
 
@@ -293,6 +300,36 @@ curl -N -H "X-API-Key: ag_xxx" -H "Accept: text/event-stream" \
 >
 > 桌面版说明：Windows / macOS 桌面版只监听 `127.0.0.1`，默认优先使用固定端口 `8520`，被占用时回退到随机空闲端口；不支持修改为局域网或公网监听，界面中也不显示 IPv6 开关。桌面版默认无需管理密码。数据目录默认在 Windows 的 `%APPDATA%\JuhePanSearch` 和 macOS 的 `~/Library/Application Support/JuhePanSearch`，仍可用 `DATA_DIR`、`DB_PATH`、`CACHE_DIR` 环境变量覆盖，运行日志在数据目录的 `desktop.log`。桌面版不会隐式继承系统的 `HTTP_PROXY` / `HTTPS_PROXY`，代理请在应用「设置」中填写；链接检测与 99盘 搜索优先直连，失败时自动回退到已配置的代理。
 
+## 搜索源配置与版本更新
+
+### 云端可配置搜索源
+
+搜索源目录放在开源仓库的 [`catalog/`](catalog/) 目录，客户端和 NAS 端启动后会自动读取：
+
+- [`catalog/sources.json`](catalog/sources.json)：每个搜索源的 `id`、`name`、`kind`、`base_url`、`level`（1–5，数字越小优先级越高）、`enabled`、`priority` 与说明；
+- [`catalog/mirrors.json`](catalog/mirrors.json)：GitHub Releases API 与 raw 文件的直连地址、多个国内加速镜像前缀（如 `gh-proxy.com`、`gh-proxy.org`）与超时配置。
+
+默认策略：**99盘（99pan.cn）为一级搜索源，其余全部为二级**，默认启用 10 个源；一级搜索结果始终排在二级之前，同等级时 99盘 优先。你可以在「**设置 → 搜索源与优先级**」中：
+
+- 勾选/取消任意搜索源的启用状态；
+- 用下拉框把每个搜索源调整为一级至五级，立即生效；
+- 点「立即检测云端配置」强制刷新，或点「恢复默认」清除自己的手动覆盖；
+- 在搜索结果页顶部按「全部搜索源 / 单个搜索源」筛选查看。
+
+配置拉取规则：应用**首次打开**以及之后**每天首次打开**时自动检测一次（同一次启动和同一天内不重复请求）；拉取时同时向直连和多个镜像节点发起请求，采用最先返回且通过校验的结果。**如果联网失败、超时或云端 JSON 缺失/格式无效，会自动回退到安装包内置的默认配置**，不影响搜索。升级安装包后内置默认配置也会同步更新。
+
+### 各端更新方式
+
+除飞牛 FPK（由飞牛应用中心统一更新，应用内不提供升级）外，各端每天首次打开自动检测 GitHub Releases，也可在「**设置 → 版本更新**」手动检查并升级。检测和下载都会在直连与多个 GitHub 镜像节点之间测速，优先选择最快可用节点，并校验文件大小与 SHA256。
+
+| 端 | 检测更新 | 一键升级 | 说明 |
+| --- | --- | --- | --- |
+| Windows 桌面版 | 支持 | 支持 | 自动下载新 exe，退出后由脚本替换并重新启动 |
+| macOS 桌面版 | 支持 | 支持 | 自动下载通用 zip，解压替换 `.app` 并重新打开 |
+| Linux 原生（install.sh） | 支持 | 支持 | 新版本写入数据目录 `bin/`，systemd 重启后自动使用新程序 |
+| Docker / NAS（威联通、绿联、群晖等） | 支持 | 支持（v1.2.0+ 镜像） | 新程序暂存在持久卷 `/app/data/bin`，容器重启后优先使用；旧镜像先 `docker compose pull && docker compose up -d` 一次即可 |
+| 飞牛 fnOS FPK | 由应用中心更新 | 不支持 | 请在飞牛应用中心检查更新或手动安装新版 FPK |
+
 ## 常见问题
 
 <details>
@@ -362,11 +399,11 @@ xattr -dr com.apple.quarantine /Applications/juhepansou.app
 <details>
 <summary><b>怎么升级？</b></summary>
 
-- 飞牛 FPK：下载新版 `.fpk`，在应用中心手动安装覆盖；数据目录与设置会保留；
-- Docker Compose：执行 `docker compose pull && docker compose up -d`；
-- Linux 原生：重新执行一键安装脚本即可，脚本会替换程序并重启服务；
-- Windows 桌面版：下载新版压缩包解压覆盖 `juhepansou.exe`，数据保存在 `%APPDATA%\JuhePanSearch` 不受影响；
-- macOS 桌面版：下载新版 `.dmg` 把应用拖入「应用程序」替换旧版，数据保存在 `~/Library/Application Support/JuhePanSearch` 不受影响。
+- 飞牛 FPK：下载新版 `.fpk`，在应用中心手动安装覆盖；数据目录与设置会保留（飞牛端不支持应用内升级）；
+- Windows / macOS 桌面版：在「设置 → 版本更新」点「立即升级」即可自动下载、校验并重启；也可以到 Releases 手动下载覆盖安装；
+- Docker Compose：v1.2.0+ 镜像可在「设置 → 版本更新」一键升级并自动重启（保持 `restart: unless-stopped`）；旧版容器先执行一次 `docker compose pull && docker compose up -d`；也可随时手动拉取新镜像；
+- Linux 原生：v1.2.0+ 安装脚本支持在应用内一键升级自动重启；旧版安装先重新执行一次一键安装脚本，之后即可应用内升级；
+- 云配置文件：更新失败或网络不可用时自动回退内置默认源配置，不影响正常搜索。
 </details>
 
 <details>

@@ -22,6 +22,13 @@ type Plugin interface {
 	Search(ctx context.Context, client *http.Client, cfg model.PluginConfig, query string) ([]model.UnifiedResource, error)
 }
 
+// IsKnownPluginID reports whether this build has a built-in adapter for id.
+// Remote catalog entries with unknown IDs are ignored safely.
+func IsKnownPluginID(id string) bool {
+	_, ok := defaultPluginRegistry()[id]
+	return ok
+}
+
 func defaultPluginRegistry() map[string]Plugin {
 	return map[string]Plugin{
 		"ikantv":         &ikantvPlugin{},

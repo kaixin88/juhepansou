@@ -83,6 +83,9 @@ type UnifiedResource struct {
 	// PanSou plugins share the same priority tier; on equal scores the 99pan
 	// card is ordered first and its metadata wins when cards merge.
 	From99Pan bool           `json:"from_99pan"`
+	// Tier is the search-source priority level (1 = highest). Cards from a
+	// lower-numbered tier are always ranked before higher-numbered tiers.
+	Tier      int            `json:"tier,omitempty"`
 	Platforms []string       `json:"platforms"`
 	Sources   []string       `json:"sources"`
 	Links     []ResourceLink `json:"links"`
@@ -95,6 +98,7 @@ type SourceResult struct {
 	SourceName string            `json:"source_name"`
 	SourceType string            `json:"source_type"`
 	Priority   int               `json:"priority"`
+	Tier       int               `json:"tier,omitempty"`
 	Items      []UnifiedResource `json:"items"`
 	Total      int               `json:"total"`
 	LatencyMS  int64             `json:"latency_ms"`
@@ -124,6 +128,7 @@ type SourceStatusSummary struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
 	Type      string `json:"type"`
+	Tier      int    `json:"tier,omitempty"`
 	Count     int    `json:"count"`
 	LatencyMS int64  `json:"latency_ms"`
 	Status    string `json:"status"` // ok | degraded | error | timeout | skipped
@@ -182,9 +187,11 @@ type StreamProgress struct {
 type PluginConfig struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
-	Kind      string `json:"kind"` // web | tg | external_api
+	Kind      string `json:"kind"` // web | external_api | pan99_api
 	Enabled   bool   `json:"enabled"`
 	Priority  int    `json:"priority"`
+	// Level is the search-source tier (1 = highest priority). Defaults to 2.
+	Level     int    `json:"level"`
 	BaseURL   string `json:"base_url,omitempty"`
 	NeedProxy bool   `json:"need_proxy"`
 	Note      string `json:"note,omitempty"`
@@ -279,6 +286,7 @@ type AppSettings struct {
 	// 99pan aggregate search API (replaces the retired static shard source).
 	Pan99Enabled   bool   `json:"pan99_enabled"`
 	Pan99BaseURL   string `json:"pan99_base_url"`
+	Pan99Level     int    `json:"pan99_level"`
 	Pan99TimeoutMS int    `json:"pan99_timeout_ms"`
 	// AIEnabled controls the MCP endpoint used by AI assistants. Off by default.
 	AIEnabled bool `json:"ai_enabled"`
@@ -297,6 +305,7 @@ func DefaultSettings() AppSettings {
 		MaxPanSouConcurrency: 6,
 		Pan99Enabled:         true,
 		Pan99BaseURL:         "https://api.99pan.cn",
+		Pan99Level:           1,
 		Pan99TimeoutMS:       18000,
 		AIEnabled:            false,
 	}

@@ -616,3 +616,51 @@ func TestUpdatedSortOrder(t *testing.T) {
 		t.Fatalf("unexpected second item: %+v", resp.Items)
 	}
 }
+
+func TestTierOrderingOverridesLegacy99PanPriority(t *testing.T) {
+	agg := New(nil, nil, nil, 5)
+	mk := func(sourceID string, sourceType string, tier int, from99 bool, share string) model.SourceResult {
+		platform := model.PlatformQuark
+		base := "https://pan.quark.cn/s/"
+		if from99 {
+			platform = model.PlatformBaidu
+			base = "https://pan.baidu.com/s/"
+		}
+		return model.SourceResult{
+			SourceID:   sourceID,
+			SourceType: sourceType,
+			Tier:       tier,
+			Items: []model.UnifiedResource{{
+				ID:        sourceID + "-1",
+				Title:     "影视仓",
+				RawScore:  80,
+				Tier:      tier,
+				From99Pan: from99,
+				BestStatus: model.StatusValid,
+				Sources:   []string{sourceID},
+				Links: []model.ResourceLink{{
+					Platform: platform,
+					ShareID:  share,
+					URL:      base + share,
+					Status:   model.StatusValid,
+					Sources:  []string{sourceID},
+				}},
+			}},
+		}
+	}
+	// 99pan is configured down to tier 2, ikantv is promoted to tier 1.
+	results := []model.SourceResult{
+		mk("99pan", model.SourceTypePan99, 2, true, "pan99tier2"),
+		mk("ikantv", model.SourceTypePanSou, 1, false, "ikantvtier1"),
+	}
+	resp := agg.mergeAndRank(results, model.SearchRequest{Query: "影视仓", Page: 1, PageSize: 10, VerifyMode: "none"}, "search", 2)
+	if len(resp.Items) != 2 {
+		t.Fatalf("expected 2 items, got %d", len(resp.Items))
+	}
+	if resp.Items[0].Tier != 1 || resp.Items[0].Sources[0] != "ikantv" {
+		t.Fatalf("tier 1 source should outrank tier 2 99pan, got %+v", resp.Items[0])
+	}
+	if resp.Items[1].Tier != 2 {
+		t.Fatalf("expected tier 2 item second, got %+v", resp.Items[1])
+	}
+}

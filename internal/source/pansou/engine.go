@@ -58,10 +58,44 @@ func NewEngine(st *store.Store, proxyURL string, maxConcurrency int) *Engine {
 }
 
 // SyncConfigs refreshes plugin configs and proxy settings.
+// PrimarySourceCount returns how many enabled plugins are at tier 1 for req.
+// It is used to gate lower-tier streaming results until tier-1 sources finish.
+func (e *Engine) PrimarySourceCount(req model.SearchRequest) int {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	want := make(map[string]bool, len(req.Sources))
+	for _, s := range req.Sources {
+		want[strings.ToLower(strings.TrimSpace(s))] = true
+	}
+	count := 0
+	for _, p := range e.plugins {
+		if !p.Enabled || p.Kind == "tg" || p.Kind == "pan99_api" {
+			continue
+		}
+		if len(want) > 0 && !want[strings.ToLower(p.ID)] {
+			continue
+		}
+		if p.Level == 1 {
+			count++
+		}
+	}
+	return count
+}
+
 func (e *Engine) SyncConfigs(cfgs []model.PluginConfig, proxyURL string, maxConcurrency int) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	e.plugins = cfgs
+	normalized := make([]model.PluginConfig, len(cfgs))
+	for i, p := range cfgs {
+		if p.Level < 1 {
+			p.Level = 2
+		}
+		if p.Level > 5 {
+			p.Level = 5
+		}
+		normalized[i] = p
+	}
+	e.plugins = normalized
 	if maxConcurrency > 0 {
 		e.maxConcurrency = maxConcurrency
 	}
@@ -165,11 +199,16 @@ func (e *Engine) SearchAllStream(ctx context.Context, req model.SearchRequest, o
 
 func (e *Engine) runOne(ctx context.Context, cfg model.PluginConfig, query string, directClient, proxyClient *http.Client) model.SourceResult {
 	start := time.Now()
+	tier := cfg.Level
+	if tier < 1 {
+		tier = 2
+	}
 	res := model.SourceResult{
 		SourceID:   cfg.ID,
 		SourceName: cfg.Name,
 		SourceType: model.SourceTypePanSou,
 		Priority:   cfg.Priority,
+		Tier:       tier,
 	}
 
 	// Fresh cache should be served before the circuit breaker: a source that is

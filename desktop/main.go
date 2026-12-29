@@ -35,12 +35,13 @@ import (
 
 	"juhe-pan-search/internal/appcore"
 	"juhe-pan-search/internal/config"
+	"juhe-pan-search/internal/version"
 	"juhe-pan-search/internal/webui"
 )
 
-// appVersion must be kept in sync with desktop/wails.json info.productVersion,
-// desktop/build/windows/info.json and release tags (Wails CLI does not forward -ldflags -X).
-var appVersion = "1.1.0"
+// appVersion is kept in sync with desktop/wails.json info.productVersion,
+// desktop/build/windows/info.json and release tags via internal/version.
+var appVersion = version.Version
 
 // defaultDesktopPort is a stable loopback port so an AI assistant's MCP
 // configuration survives app restarts. If it is already occupied on this
@@ -99,7 +100,7 @@ func (a *DesktopApp) initialize() error {
 	log.SetOutput(logFile)
 	log.Printf("[聚合网盘搜索] 桌面版 %s 启动中... 数据目录=%s", appVersion, dataDir)
 
-	core, err := appcore.Open(cfg, appcore.Options{DesktopAuth: true})
+	core, err := appcore.Open(cfg, appcore.Options{DesktopAuth: true, Edition: runtime.GOOS})
 	if err != nil {
 		return err
 	}
@@ -134,6 +135,18 @@ func (a *DesktopApp) initialize() error {
 	a.apiBase = "http://" + ln.Addr().String()
 	a.dataDir = dataDir
 	a.mu.Unlock()
+	if core.Updater != nil {
+		core.Updater.SetRestartFunc(func() {
+			go func() {
+				time.Sleep(400 * time.Millisecond)
+				if a.ctx != nil {
+					wailsruntime.Quit(a.ctx)
+				} else {
+					os.Exit(0)
+				}
+			}()
+		})
+	}
 
 	log.Printf("[聚合网盘搜索] 桌面本地服务已启动: %s；控制台默认无需管理密码；AI 调用（MCP）默认关闭；默认 API Key: %s", a.apiBase, core.DefaultKey)
 	return nil

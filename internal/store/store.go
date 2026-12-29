@@ -83,6 +83,7 @@ func (s *Store) migrate() error {
 			kind TEXT NOT NULL DEFAULT 'web',
 			enabled INTEGER NOT NULL DEFAULT 1,
 			priority INTEGER NOT NULL DEFAULT 50,
+			level INTEGER NOT NULL DEFAULT 2,
 			base_url TEXT NOT NULL DEFAULT '',
 			need_proxy INTEGER NOT NULL DEFAULT 0,
 			note TEXT NOT NULL DEFAULT ''
@@ -182,6 +183,9 @@ func (s *Store) migrate() error {
 	}
 	if err := s.ensureColumn("verify_cache", "updated_at", "TEXT NOT NULL DEFAULT ''"); err != nil {
 		return fmt.Errorf("migrate verify_cache.updated_at failed: %w", err)
+	}
+	if err := s.ensureColumn("plugins", "level", "INTEGER NOT NULL DEFAULT 2"); err != nil {
+		return fmt.Errorf("migrate plugins.level failed: %w", err)
 	}
 	return nil
 }
@@ -288,6 +292,9 @@ func (s *Store) GetSettings() (model.AppSettings, error) {
 		return def, err
 	}
 	_ = json.Unmarshal([]byte(raw), &def)
+	if def.Pan99Level < 1 {
+		def.Pan99Level = 1
+	}
 	hash, _ := s.getRawSetting("admin_password_hash")
 	def.AdminPasswordEnabled = hash != ""
 	return def, nil
@@ -318,6 +325,18 @@ func (s *Store) setRawSetting(key, val string) error {
 	}
 	_, err := s.db.Exec(`INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, key, val)
 	return err
+}
+
+// GetRawSetting reads an internal settings-table value (used by cloud config
+// and update caches). Missing keys return an empty string.
+func (s *Store) GetRawSetting(key string) string {
+	v, _ := s.getRawSetting(key)
+	return v
+}
+
+// SetRawSetting writes or deletes (empty value) an internal settings entry.
+func (s *Store) SetRawSetting(key, val string) error {
+	return s.setRawSetting(key, val)
 }
 
 func (s *Store) HasAdminPassword() bool {
@@ -601,7 +620,7 @@ func (s *Store) PruneExpiredCache() error {
 // --- Built-in Plugins ---
 
 func (s *Store) ListPlugins() ([]model.PluginConfig, error) {
-	rows, err := s.db.Query(`SELECT id, name, kind, enabled, priority, base_url, need_proxy, note FROM plugins ORDER BY priority DESC, id ASC`)
+	rows, err := s.db.Query(`SELECT id, name, kind, enabled, priority, level, base_url, need_proxy, note FROM plugins ORDER BY level ASC, priority DESC, id ASC`)
 	if err != nil {
 		return nil, err
 	}
@@ -610,11 +629,14 @@ func (s *Store) ListPlugins() ([]model.PluginConfig, error) {
 	for rows.Next() {
 		var p model.PluginConfig
 		var en, np int
-		if err := rows.Scan(&p.ID, &p.Name, &p.Kind, &en, &p.Priority, &p.BaseURL, &np, &p.Note); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.Kind, &en, &p.Priority, &p.Level, &p.BaseURL, &np, &p.Note); err != nil {
 			return nil, err
 		}
 		p.Enabled = en == 1
 		p.NeedProxy = np == 1
+		if p.Level < 1 {
+			p.Level = 2
+		}
 		out = append(out, p)
 	}
 	return out, nil
@@ -628,12 +650,18 @@ func (s *Store) UpsertPlugin(p model.PluginConfig) error {
 	if p.NeedProxy {
 		np = 1
 	}
-	_, err := s.db.Exec(`INSERT INTO plugins(id, name, kind, enabled, priority, base_url, need_proxy, note)
-		VALUES(?, ?, ?, ?, ?, ?, ?, ?)
+	if p.Level < 1 {
+		p.Level = 2
+	}
+	if p.Level > 5 {
+		p.Level = 5
+	}
+	_, err := s.db.Exec(`INSERT INTO plugins(id, name, kind, enabled, priority, level, base_url, need_proxy, note)
+		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET
 		name=excluded.name, kind=excluded.kind, enabled=excluded.enabled, priority=excluded.priority,
-		base_url=excluded.base_url, need_proxy=excluded.need_proxy, note=excluded.note`,
-		p.ID, p.Name, p.Kind, en, p.Priority, p.BaseURL, np, p.Note)
+		level=excluded.level, base_url=excluded.base_url, need_proxy=excluded.need_proxy, note=excluded.note`,
+		p.ID, p.Name, p.Kind, en, p.Priority, p.Level, p.BaseURL, np, p.Note)
 	return err
 }
 

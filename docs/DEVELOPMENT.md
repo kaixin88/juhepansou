@@ -35,6 +35,7 @@
 
 ```
 .
+├─ catalog/                      # 云端可配置搜索源目录：sources.json（地址与等级）、mirrors.json（镜像节点），go:embed 为内置默认
 ├─ cmd/server/main.go            # 服务端入口（HTTP 监听、IPv6 管理、优雅退出）
 ├─ internal/
 │  ├─ appcore/                   # 后端共享初始化（SQLite、鉴权、来源、调度），服务端与桌面端共用
@@ -43,6 +44,8 @@
 │  ├─ netutil/                   # HTTP 客户端（含代理）、URL 解析、平台识别
 │  ├─ store/                     # SQLite：设置、API Key、插件配置、缓存、收藏
 │  ├─ tokenizer/                 # 文本规范化与分词工具
+│  ├─ appcatalog/                # 云端搜索源/镜像目录管理：首次与每日首次多节点竞速拉取、失败回退内置默认、用户等级覆盖
+│  ├─ updater/                   # 更新检测与镜像加速下载升级（Windows/macOS 自动，Linux/Docker 持久化 bin 暂存，飞牛禁用）
 │  ├─ source/                    # 搜索来源适配器（source 接口 + 各来源实现）
 │  ├─ verifier/                  # 匿名链接检测
 │  ├─ aggregator/                # 多来源结果汇总、去重、流式输出
@@ -97,6 +100,8 @@ api.Server ─► aggregator ─► internal/source 下的各搜索适配器（�
 | `CORS_ORIGINS` | `*` | 允许的跨域来源 |
 | `TRUST_PROXY` | `false` | 位于可信反向代理之后时设为 `true`，用于识别真实客户端 IP（X-Forwarded-For）与 HTTPS（X-Forwarded-Proto） |
 | `LOG_LEVEL` | `info` | 日志级别 |
+| `JUHE_EDITION` | 空（Linux 构建/安装为 `linux`，Docker 镜像为 `docker`） | 更新通道与安装包选择；桌面端由程序自动传入 `windows` / `macos` |
+| `JUHE_STAGED_UPDATE` | 空 | 设为 `1` 时允许 Linux/Docker 从 `<DATA_DIR>/bin/juhe-pan-search` 启动升级暂存的新版本 |
 
 Docker 构建参数（`deploy/Dockerfile`）：`REGISTRY`（基础镜像前缀）、`APK_MIRROR`（Alpine 源）、`GOPROXY`。
 
@@ -175,6 +180,11 @@ GET/POST   /api/console/ai-toggle      # 读取 / 切换 AI 调用（MCP）开�
 POST/PUT   /api/console/admin-password # 设置或修改管理密码
 DELETE     /api/console/admin-password # 关闭管理密码（仅非飞牛端）
 GET/POST   /api/console/subscriptions/links
+GET/PUT/DELETE /api/console/sources-config      # 读取/覆盖搜索源等级与启用状态；DELETE 恢复默认
+POST       /api/console/sources-config/sync     # 强制重新检测云端 sources.json / mirrors.json
+GET        /api/console/update                  # 更新状态缓存
+POST       /api/console/update/check            # 立即检测 GitHub Releases（多镜像竞速）
+POST       /api/console/update/apply            # 下载校验并安装更新（Windows/macOS/Linux/Docker）
 ```
 
 完整的参数与响应结构见 `GET /openapi.json`。
@@ -196,7 +206,7 @@ web/src/
    ├─ AICallView.vue          # AI 调用：MCP 开关、调用说明与提示词、客户端配置、连接测试
    ├─ SubscriptionsView.vue   # 分享地址收藏
    ├─ ApiKeysView.vue         # API Key 与接入示例
-   └─ SourcesSettingsView.vue # 设置页（含 AI 调用开关、可启用/关闭的管理密码）
+   └─ SourcesSettingsView.vue # 设置页（含搜索源与优先级、版本更新、AI 调用开关、管理密码）
 ```
 
 界面约定：
@@ -236,7 +246,7 @@ docker build -f deploy/Dockerfile -t juhe-pan-search:local .
 或指定版本标签启动：
 
 ```bash
-IMAGE_TAG=1.1.0 docker compose up -d
+IMAGE_TAG=1.2.0 docker compose up -d
 ```
 
 多架构构建（本地已安装 buildx 时）：
@@ -253,6 +263,8 @@ docker buildx build --platform linux/amd64,linux/arm64 -f deploy/Dockerfile -t j
 - `sudo bash install.sh docker`：下载根目录 `docker-compose.yml` 并用 Docker Compose 启动；
 - `sudo bash install.sh uninstall`：卸载原生程序与 systemd 服务，保留数据目录。
 
+升级支持：安装成功后写入 `${INSTALL_DIR}/run.sh`（优先执行 `${DATA_DIR}/bin/juhe-pan-search`，否则执行 `${INSTALL_DIR}/juhe-pan-search`），systemd 设置 `JUHE_EDITION=linux`、`JUHE_STAGED_UPDATE=1` 与 `Restart=always`。应用内升级时 `internal/updater` 将新二进制原子写入 `${DATA_DIR}/bin/juhe-pan-search` 与 `VERSION` 后退出，systemd 自动拉起即完成切换。Docker 镜像通过 `deploy/entrypoint.sh` 比较镜像内 `/app/VERSION` 与持久卷 `$DATA_DIR/bin/VERSION`，仅当暂存版本更新时使用暂存二进制，重新拉取新镜像则镜像版本优先。
+
 支持环境变量 `PORT`、`VERSION`、`DATA_DIR`、`INSTALL_DIR`、`COMPOSE_DIR`。修改时注意保持 LF 换行，并同步更新 README 中的默认路径与端口。
 
 ### 发布资产
@@ -265,7 +277,7 @@ GitHub Releases 需要上传：
 - `juhepansou-desktop-macos-universal.zip`、`juhepansou-desktop-macos-universal.dmg`：macOS 通用版（Intel + Apple Silicon）；
 - 源码压缩包由 GitHub 自动生成。
 
-Docker 镜像通过 GitHub Actions 使用 `GITHUB_TOKEN` 推送到 `ghcr.io/kaixin88/juhepansou`，标签包括 `latest`（main 分支）、版本 tag（如 `1.1.0` / `v1.1.0`）与 `sha-<短哈希>`。首次发布后需确认 GHCR 包可见性为 public，NAS 匿名拉取才可用。当前 1.1.0 发布的可拉取标签包括 `latest`、`1.1.0` 与 `v1.1.0`。
+Docker 镜像通过 GitHub Actions 使用 `GITHUB_TOKEN` 推送到 `ghcr.io/kaixin88/juhepansou`，标签包括 `latest`（main 分支）、版本 tag（如 `1.2.0` / `v1.2.0`）与 `sha-<短哈希>`。首次发布后需确认 GHCR 包可见性为 public，NAS 匿名拉取才可用。当前 1.2.0 发布的可拉取标签包括 `latest`、`1.2.0` 与 `v1.2.0`。
 
 注意事项：
 

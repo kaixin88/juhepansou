@@ -266,7 +266,7 @@ type streamLinkTask struct {
 	seq        int
 	rank       int
 	fromPublic bool
-	fromPan99  bool
+	tier       int
 }
 
 type rankedRow struct {
@@ -333,16 +333,34 @@ func (a *Aggregator) searchVerifiedStream(ctx context.Context, req model.SearchR
 	verifyCtx, cancelVerify := context.WithCancel(ctx)
 	defer cancelVerify()
 
+	pan99IsPrimary := false
+	if a.pan99Eng != nil && sourceRequested(req, pan99.SourceID) {
+		st := a.pan99Eng.Status()
+		pan99IsPrimary = st.Enabled && effectiveTier(st.Tier, true) == 1
+	}
+	pansouPrimaryCount := 0
+	if a.pansouEng != nil && req.Query != "" {
+		pansouPrimaryCount = a.pansouEng.PrimarySourceCount(req)
+	}
+	pansouPrimaryRemaining := pansouPrimaryCount
+	primarySourcesPending := pansouPrimaryCount
+	if pan99IsPrimary {
+		primarySourcesPending++
+	}
+
 	var mu sync.Mutex
 	var allResults []model.SourceResult
 	var summaries []model.SourceStatusSummary
 	cards := map[string]model.UnifiedResource{}
 	submitted := map[string]bool{}
 	var emittedRows []rankedRow
-	usableCount, hiddenCount, omittedCount, checked, pendingTasks, pendingPan99, taskSeq := 0, 0, 0, 0, 0, 0, 0
-	pan99Seen := false
+	usableCount, hiddenCount, omittedCount, checked, pendingTasks, pendingPrimaryTasks, taskSeq := 0, 0, 0, 0, 0, 0, 0
 	worstRank := -1
 	var heldRows []heldStreamRow
+
+	primaryPendingLocked := func() bool {
+		return primarySourcesPending > 0 || pendingPrimaryTasks > 0
+	}
 
 	// 来源抓取、链接检测与结果下发并发执行。
 	primaryTaskCh := make(chan streamLinkTask, 512)
@@ -427,10 +445,17 @@ func (a *Aggregator) searchVerifiedStream(ctx context.Context, req model.SearchR
 				dropPending := func() {
 					mu.Lock()
 					pendingTasks--
-					if task.fromPan99 && pendingPan99 > 0 {
-						pendingPan99--
+					var events []StreamEvent
+					if task.tier == 1 && pendingPrimaryTasks > 0 {
+						pendingPrimaryTasks--
+						if !primaryPendingLocked() {
+							events = flushHeldLocked()
+						}
 					}
 					mu.Unlock()
+					for _, ev := range events {
+						emit(ev)
+					}
 				}
 				if verifyCtx.Err() != nil {
 					dropPending()
@@ -460,9 +485,9 @@ func (a *Aggregator) searchVerifiedStream(ctx context.Context, req model.SearchR
 				pendingTasks--
 				gateOpened := false
 				var pendingEvents []StreamEvent
-				if task.fromPan99 && pendingPan99 > 0 {
-					pendingPan99--
-					if pendingPan99 == 0 && pan99Seen {
+				if task.tier == 1 && pendingPrimaryTasks > 0 {
+					pendingPrimaryTasks--
+					if !primaryPendingLocked() {
 						gateOpened = true
 					}
 				}
@@ -482,12 +507,12 @@ func (a *Aggregator) searchVerifiedStream(ctx context.Context, req model.SearchR
 						single.ID = netutil.HashID("row", cardSnap.ID, linkCompositeKey(res))
 						// Recalculate the row after verification.
 						scoreCard(&single, req)
-						verifiedRank = rowRank(single.Score, task.seq, single.From99Pan)
+						verifiedRank = rowRankTier(single.Score, task.seq, task.tier, single.From99Pan)
 						cardOK = true
 					}
 				}
-				isPan99Row := task.fromPan99 || (cardOK && single.From99Pan)
-				if cardOK && !isPan99Row && (!pan99Seen || pendingPan99 > 0) {
+				isPrimaryRow := task.tier == 1 || (cardOK && effectiveTier(single.Tier, single.From99Pan) == 1)
+				if cardOK && !isPrimaryRow && primaryPendingLocked() {
 					heldRows = append(heldRows, heldStreamRow{task: task, single: single, res: res, rank: verifiedRank})
 					prog := model.StreamProgress{
 						Checked: checked, Usable: usableCount, Hidden: hiddenCount,
@@ -498,14 +523,14 @@ func (a *Aggregator) searchVerifiedStream(ctx context.Context, req model.SearchR
 					continue
 				}
 				limit := target
-				if task.fromPublic && pan99Seen && pendingPan99 == 0 {
+				if task.fromPublic && !primaryPendingLocked() {
 					limit = emitLimit
 				}
 				canEmit := cardOK && usableCount < limit
-				if cardOK && !canEmit && pan99Seen && verifiedRank < worstRank {
-					withinEmit := usableCount < emitLimit && task.fromPublic && pendingPan99 == 0
-					latePan99 := isPan99Row && len(emittedRows) < streamMaxCards
-					if withinEmit || latePan99 {
+				if cardOK && !canEmit && !primaryPendingLocked() && verifiedRank < worstRank {
+					withinEmit := usableCount < emitLimit && task.fromPublic
+					latePrimary := isPrimaryRow && len(emittedRows) < streamMaxCards
+					if withinEmit || latePrimary {
 						canEmit = true
 					}
 				}
@@ -527,7 +552,7 @@ func (a *Aggregator) searchVerifiedStream(ctx context.Context, req model.SearchR
 						Target:  target,
 						TookMS:  time.Since(start).Milliseconds(),
 					}
-					stop := task.fromPublic && pan99Seen && pendingPan99 == 0 && usableCount >= emitLimit
+					stop := task.fromPublic && !primaryPendingLocked() && usableCount >= emitLimit
 					pendingEvents = append(pendingEvents, StreamEvent{Stage: "link", Link: &payload})
 					if gateOpened {
 						pendingEvents = append(pendingEvents, flushHeldLocked()...)
@@ -572,11 +597,28 @@ func (a *Aggregator) searchVerifiedStream(ctx context.Context, req model.SearchR
 		}()
 	}
 
-	processBatch := func(batchRes []model.SourceResult, fromPublic bool, fromPan99 bool) {
-		mu.Lock()
-		if fromPan99 {
-			pan99Seen = true
+	completePrimarySource := func(n int) {
+		if n <= 0 {
+			return
 		}
+		mu.Lock()
+		if primarySourcesPending >= n {
+			primarySourcesPending -= n
+		} else {
+			primarySourcesPending = 0
+		}
+		var flushed []StreamEvent
+		if !primaryPendingLocked() {
+			flushed = flushHeldLocked()
+		}
+		mu.Unlock()
+		for _, ev := range flushed {
+			emit(ev)
+		}
+	}
+
+	processBatch := func(batchRes []model.SourceResult, fromPublic bool, primarySourceDone bool) {
+		mu.Lock()
 		allResults = append(allResults, batchRes...)
 		for _, r := range batchRes {
 			summaries = append(summaries, toSummary(r))
@@ -597,6 +639,7 @@ func (a *Aggregator) searchVerifiedStream(ctx context.Context, req model.SearchR
 		}
 		var newTasks []streamLinkTask
 		for _, it := range cardList {
+			taskTier := effectiveTier(it.Tier, it.From99Pan)
 			for _, l := range it.Links {
 				key := it.ID + "|" + linkCompositeKey(l)
 				if submitted[key] {
@@ -612,42 +655,42 @@ func (a *Aggregator) searchVerifiedStream(ctx context.Context, req model.SearchR
 					continue
 				}
 				pendingTasks++
-				if fromPan99 {
-					pendingPan99++
+				if taskTier == 1 {
+					pendingPrimaryTasks++
 				}
 				newTasks = append(newTasks, streamLinkTask{
-					id: key, cardID: it.ID, link: l, seq: taskSeq, rank: rowRank(it.Score, taskSeq, it.From99Pan),
-					fromPublic: fromPublic, fromPan99: fromPan99,
+					id: key, cardID: it.ID, link: l, seq: taskSeq,
+					rank:       rowRankTier(it.Score, taskSeq, taskTier, it.From99Pan),
+					fromPublic: fromPublic, tier: taskTier,
 				})
 				taskSeq++
 			}
 		}
+		if primarySourceDone && primarySourcesPending > 0 {
+			primarySourcesPending--
+		}
+		var flushed []StreamEvent
+		if !primaryPendingLocked() {
+			flushed = flushHeldLocked()
+		}
 		mu.Unlock()
+		for _, ev := range flushed {
+			emit(ev)
+		}
 		for _, t := range newTasks {
 			if verifyCtx.Err() != nil {
 				mu.Lock()
 				pendingTasks--
-				if t.fromPan99 && pendingPan99 > 0 {
-					pendingPan99--
+				if t.tier == 1 && pendingPrimaryTasks > 0 {
+					pendingPrimaryTasks--
 				}
 				mu.Unlock()
 				continue
 			}
-			if t.fromPan99 {
+			if t.tier == 1 {
 				primaryTaskCh <- t
 			} else {
 				taskCh <- t
-			}
-		}
-		if fromPan99 {
-			mu.Lock()
-			var flushed []StreamEvent
-			if pan99Seen && pendingPan99 == 0 {
-				flushed = flushHeldLocked()
-			}
-			mu.Unlock()
-			for _, ev := range flushed {
-				emit(ev)
 			}
 		}
 	}
@@ -660,28 +703,30 @@ func (a *Aggregator) searchVerifiedStream(ctx context.Context, req model.SearchR
 			pan99Ch = nil
 			pan99Done = true
 			if ok && len(batchRes) > 0 {
-				processBatch(batchRes, false, true)
-			} else {
-				mu.Lock()
-				pan99Seen = true
-				var flushed []StreamEvent
-				if pendingPan99 == 0 {
-					flushed = flushHeldLocked()
-				}
-				mu.Unlock()
-				for _, ev := range flushed {
-					emit(ev)
-				}
+				processBatch(batchRes, false, pan99IsPrimary)
+			} else if pan99IsPrimary {
+				completePrimarySource(1)
 			}
 		case res, ok := <-pansouCh:
 			if !ok {
 				pansouCh = nil
 				pansouOpen = false
+				if pansouPrimaryRemaining > 0 {
+					completePrimarySource(pansouPrimaryRemaining)
+					pansouPrimaryRemaining = 0
+				}
 				continue
 			}
-			processBatch([]model.SourceResult{res}, res.SourceID == "pansou_public", false)
+			isPrimaryRes := effectiveTier(res.Tier, false) == 1
+			if isPrimaryRes && pansouPrimaryRemaining > 0 {
+				pansouPrimaryRemaining--
+			}
+			processBatch([]model.SourceResult{res}, res.SourceID == "pansou_public", isPrimaryRes)
 		}
 	}
+	// Any tier-1 source whose completion was lost must not keep lower tiers
+	// buffered forever.
+	completePrimarySource(primarySourcesPending)
 	close(primaryTaskCh)
 	close(taskCh)
 	wg.Wait()
@@ -694,12 +739,17 @@ func (a *Aggregator) searchVerifiedStream(ctx context.Context, req model.SearchR
 	heldRows = nil
 	if req.Sort == "updated" {
 		sort.SliceStable(emittedRows, func(i, j int) bool {
+			ti := effectiveTier(emittedRows[i].item.Tier, emittedRows[i].item.From99Pan)
+			tj := effectiveTier(emittedRows[j].item.Tier, emittedRows[j].item.From99Pan)
+			if ti != tj {
+				return ti < tj
+			}
 			if emittedRows[i].item.From99Pan != emittedRows[j].item.From99Pan {
 				return emittedRows[i].item.From99Pan
 			}
-			ti, tj := parseUpdatedTimestamp(emittedRows[i].item.UpdatedAt), parseUpdatedTimestamp(emittedRows[j].item.UpdatedAt)
-			if ti != tj {
-				return ti > tj
+			ti2, tj2 := parseUpdatedTimestamp(emittedRows[i].item.UpdatedAt), parseUpdatedTimestamp(emittedRows[j].item.UpdatedAt)
+			if ti2 != tj2 {
+				return ti2 > tj2
 			}
 			return emittedRows[i].rank < emittedRows[j].rank
 		})
@@ -799,6 +849,14 @@ func (a *Aggregator) mergeAndRank(results []model.SourceResult, req model.Search
 		if sr.Degraded {
 			degraded = true
 		}
+		sourceTier := sr.Tier
+		if sourceTier < 1 {
+			if sr.SourceType == model.SourceTypePan99 || sr.SourceID == pan99.SourceID {
+				sourceTier = 1
+			} else {
+				sourceTier = 2
+			}
+		}
 		maxRaw := 1.0
 		for _, it := range sr.Items {
 			if it.RawScore > maxRaw {
@@ -820,7 +878,11 @@ func (a *Aggregator) mergeAndRank(results []model.SourceResult, req model.Search
 				continue
 			}
 			sourceItem.Links = cleanedLinks
+			sourceItem.Tier = sourceTier
 			for _, it := range splitItemByPlatform(sourceItem) {
+				if it.Tier < 1 {
+					it.Tier = sourceTier
+				}
 				// A card without any link cannot be opened by the user; drop it
 				// so totals and pagination stay consistent with visible items.
 				if len(it.Links) == 0 {
@@ -879,9 +941,15 @@ func (a *Aggregator) mergeAndRank(results []model.SourceResult, req model.Search
 				} else {
 					dst := cardMap[cardKey]
 					wasPan99 := dst.From99Pan
+					dstTierBefore := effectiveTier(dst.Tier, dst.From99Pan)
+					itemTier := effectiveTier(it.Tier, it.From99Pan)
+					if itemTier < dstTierBefore {
+						dst.Tier = itemTier
+					}
 					if it.From99Pan {
 						dst.From99Pan = true
 					}
+					takeMeta := itemTier < dstTierBefore || (itemTier == dstTierBefore && it.From99Pan && !wasPan99)
 					if it.RawScore > dst.RawScore {
 						dst.RawScore = it.RawScore
 					}
@@ -900,8 +968,8 @@ func (a *Aggregator) mergeAndRank(results []model.SourceResult, req model.Search
 					if it.Year > dst.Year {
 						dst.Year = it.Year
 					}
-					// 合并同一资源的字段。
-					if it.From99Pan && !wasPan99 {
+					// 合并同一资源的字段：优先采用更高等级搜索源的标题等信息。
+					if takeMeta {
 						if it.Title != "" {
 							dst.Title = it.Title
 						}
@@ -1038,12 +1106,17 @@ func (a *Aggregator) recomputeScoresAndSort(items []model.UnifiedResource, req m
 
 	if req.Sort == "updated" {
 		sort.SliceStable(items, func(i, j int) bool {
+			ti := effectiveTier(items[i].Tier, items[i].From99Pan)
+			tj := effectiveTier(items[j].Tier, items[j].From99Pan)
+			if ti != tj {
+				return ti < tj
+			}
 			if items[i].From99Pan != items[j].From99Pan {
 				return items[i].From99Pan
 			}
-			ti, tj := parseUpdatedTimestamp(items[i].UpdatedAt), parseUpdatedTimestamp(items[j].UpdatedAt)
-			if ti != tj {
-				return ti > tj
+			ti2, tj2 := parseUpdatedTimestamp(items[i].UpdatedAt), parseUpdatedTimestamp(items[j].UpdatedAt)
+			if ti2 != tj2 {
+				return ti2 > tj2
 			}
 			if items[i].Score != items[j].Score {
 				return items[i].Score > items[j].Score
@@ -1054,6 +1127,11 @@ func (a *Aggregator) recomputeScoresAndSort(items []model.UnifiedResource, req m
 	}
 
 	sort.SliceStable(items, func(i, j int) bool {
+		ti := effectiveTier(items[i].Tier, items[i].From99Pan)
+		tj := effectiveTier(items[j].Tier, items[j].From99Pan)
+		if ti != tj {
+			return ti < tj
+		}
 		if items[i].From99Pan != items[j].From99Pan {
 			return items[i].From99Pan
 		}
@@ -1064,18 +1142,47 @@ func (a *Aggregator) recomputeScoresAndSort(items []model.UnifiedResource, req m
 	})
 }
 
-const pan99PriorityBand = 1_000_000_000
+const tierPriorityBand = 1_000_000_000
+
+func sourceRequested(req model.SearchRequest, id string) bool {
+	if len(req.Sources) == 0 {
+		return true
+	}
+	for _, s := range req.Sources {
+		if strings.EqualFold(strings.TrimSpace(s), id) {
+			return true
+		}
+	}
+	return false
+}
+
+func effectiveTier(tier int, from99 bool) int {
+	if tier >= 1 {
+		return tier
+	}
+	if from99 {
+		return 1
+	}
+	return 2
+}
 
 // rowRank maps a score to an ascending integer rank.
 func rowRank(score float64, seq int, from99Pan bool) int {
+	return rowRankTier(score, seq, effectiveTier(0, from99Pan), from99Pan)
+}
+
+// rowRankTier maps a score and source tier to an ascending integer rank.
+// Tier 1 always precedes tier 2, tier 2 always precedes tier 3, etc.
+func rowRankTier(score float64, seq, tier int, from99Pan bool) int {
+	if tier < 1 {
+		tier = effectiveTier(0, from99Pan)
+	}
 	scoreRank := int(math.Round((100-score)*10)) * 200000
 	if scoreRank < 0 {
 		scoreRank = 0
 	}
-	if from99Pan {
-		return scoreRank + seq
-	}
-	return pan99PriorityBand + scoreRank + seq
+	band := (tier - 1) * tierPriorityBand
+	return band + scoreRank + seq
 }
 
 // scoreCard computes one card's score without touching aggregator locks.
@@ -1472,6 +1579,7 @@ func toSummary(r model.SourceResult) model.SourceStatusSummary {
 		ID:        r.SourceID,
 		Name:      r.SourceName,
 		Type:      r.SourceType,
+		Tier:      r.Tier,
 		Count:     len(r.Items),
 		LatencyMS: r.LatencyMS,
 		Status:    status,

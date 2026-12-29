@@ -23,6 +23,7 @@ export interface UnifiedResource {
   score: number
   best_status: string
   from_99pan: boolean
+  tier?: number
   platforms: string[]
   sources: string[]
   links: ResourceLink[]
@@ -33,6 +34,7 @@ export interface SourceStatusSummary {
   id: string
   name: string
   type: string
+  tier?: number
   count: number
   latency_ms: number
   status: string
@@ -88,6 +90,7 @@ export interface PluginConfig {
   kind: string
   enabled: boolean
   priority: number
+  level?: number
   base_url?: string
   need_proxy: boolean
   note?: string
@@ -174,6 +177,7 @@ export interface AppSettings {
   max_pansou_concurrency: number
   pan99_enabled: boolean
   pan99_base_url: string
+  pan99_level?: number
   pan99_timeout_ms: number
   ai_enabled: boolean
 }
@@ -182,6 +186,7 @@ export interface Pan99Status {
   id: string
   name: string
   type: string
+  tier?: number
   enabled: boolean
   base_url: string
   state: string
@@ -195,6 +200,72 @@ export interface Pan99Status {
   breaker_open_until?: string
   timeout_seconds: number
 }
+
+export interface CatalogStatus {
+  source: 'cloud' | 'default'
+  version: number
+  updated_at?: string
+  checked_at?: string
+  last_check_date?: string
+  catalog_url?: string
+  error?: string
+  mirrors_updated_at?: string
+  mirrors_source?: string
+  mirrors_error?: string
+  mirror_nodes?: string[]
+  source_count: number
+  enabled_count: number
+}
+
+export interface SourceConfigItem {
+  id: string
+  name: string
+  kind: string
+  level: number
+  enabled: boolean
+  base_url: string
+  priority: number
+  note?: string
+  overridden?: boolean
+}
+
+export interface SourcesConfigResponse {
+  ok: boolean
+  status: CatalogStatus
+  sources: SourceConfigItem[]
+  level_options: number[]
+  error?: string
+}
+
+export interface UpdateApplyResult {
+  applied: boolean
+  restarting: boolean
+  version: string
+  asset: string
+  mirror?: string
+  message?: string
+}
+
+export interface UpdateStatus {
+  supported: boolean
+  edition: string
+  current_version: string
+  latest_version?: string
+  has_update: boolean
+  release_url?: string
+  release_name?: string
+  published_at?: string
+  notes?: string
+  asset_name?: string
+  asset_size?: number
+  auto_update: boolean
+  upgrade_hint?: string
+  checked_at?: string
+  checked_date?: string
+  error?: string
+  last_apply?: UpdateApplyResult
+}
+
 export interface PlatformMeta {
   id: string
   label: string

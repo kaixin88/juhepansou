@@ -1,0 +1,162 @@
+{
+  "schema": 1,
+  "version": 1,
+  "updated_at": "2026-12-30",
+  "description": "聚合网盘搜索 云端搜索源目录。level 1 为最高优先级（默认仅 99盘），level 2 为普通优先级；base_url 为对应搜索源地址。",
+  "sources": [
+    {
+      "id": "99pan",
+      "name": "99盘搜索",
+      "kind": "pan99_api",
+      "level": 1,
+      "enabled": true,
+      "base_url": "https://api.99pan.cn",
+      "priority": 100,
+      "need_proxy": false,
+      "note": "一级搜索源（99pan.cn），默认最高优先级"
+    },
+    {
+      "id": "pansou_public",
+      "name": "PanSou 公共聚合源",
+      "kind": "external_api",
+      "level": 2,
+      "enabled": true,
+      "base_url": "https://so.252035.xyz",
+      "priority": 70,
+      "need_proxy": false,
+      "note": "公开 PanSou 聚合接口，覆盖影视/学习/软件等多网盘资源"
+    },
+    {
+      "id": "meitizy",
+      "name": "美体影视资源",
+      "kind": "web",
+      "level": 2,
+      "enabled": true,
+      "base_url": "https://apis.451024.xyz",
+      "priority": 66,
+      "need_proxy": false,
+      "note": "公开 JSON 搜索源，影视、学习、软件多类覆盖"
+    },
+    {
+      "id": "xiaoyu",
+      "name": "小鱼影视搜索",
+      "kind": "web",
+      "level": 2,
+      "enabled": true,
+      "base_url": "https://xykmovie.com",
+      "priority": 64,
+      "need_proxy": false,
+      "note": "公开网页搜索源，多网盘链接"
+    },
+    {
+      "id": "haitunsou",
+      "name": "海豚搜",
+      "kind": "web",
+      "level": 2,
+      "enabled": true,
+      "base_url": "https://www.haitunsou.com",
+      "priority": 63,
+      "need_proxy": false,
+      "note": "公开网页搜索源，夸克等网盘资源"
+    },
+    {
+      "id": "ikantv",
+      "name": "爱看公开源",
+      "kind": "web",
+      "level": 2,
+      "enabled": true,
+      "base_url": "https://api.naspt.vip",
+      "priority": 62,
+      "need_proxy": false,
+      "note": "公开 JSON 搜索源"
+    },
+    {
+      "id": "miosou",
+      "name": "米欧搜",
+      "kind": "web",
+      "level": 2,
+      "enabled": true,
+      "base_url": "https://miosou.cc",
+      "priority": 61,
+      "need_proxy": false,
+      "note": "公开聚合搜索源，影视、考研、软件覆盖强"
+    },
+    {
+      "id": "melost",
+      "name": "影盘社公开源",
+      "kind": "web",
+      "level": 2,
+      "enabled": true,
+      "base_url": "https://www.melost.cn",
+      "priority": 60,
+      "need_proxy": false,
+      "note": "公开 JSON 搜索源"
+    },
+    {
+      "id": "ext_pansou_api",
+      "name": "外部 PanSou / 自定义 API",
+      "kind": "external_api",
+      "level": 2,
+      "enabled": false,
+      "base_url": "http://host.docker.internal:18899",
+      "priority": 60,
+      "need_proxy": false,
+      "note": "可选扩展：填入任意兼容 PanSou 的 HTTP API 地址（如本机 PanSou/快影内置 18899）"
+    },
+    {
+      "id": "huban",
+      "name": "湖伴搜索",
+      "kind": "web",
+      "level": 2,
+      "enabled": true,
+      "base_url": "http://xhban.xyz:20720",
+      "priority": 59,
+      "need_proxy": false,
+      "note": "公开网页搜索源，多节点自动选择"
+    },
+    {
+      "id": "quarkres",
+      "name": "热门夸克资源",
+      "kind": "web",
+      "level": 2,
+      "enabled": false,
+      "base_url": "https://squark.cc.cd",
+      "priority": 58,
+      "need_proxy": false,
+      "note": "公开 JSON 搜索源（上游长期不可用，默认关闭）"
+    },
+    {
+      "id": "jutoushe",
+      "name": "剧透社",
+      "kind": "web",
+      "level": 2,
+      "enabled": true,
+      "base_url": "https://1.star2.cn",
+      "priority": 57,
+      "need_proxy": false,
+      "note": "公开网页搜索源，影视资源为主"
+    },
+    {
+      "id": "pan666_web",
+      "name": "Pan666 公开搜索",
+      "kind": "web",
+      "level": 2,
+      "enabled": false,
+      "base_url": "https://pan666.net",
+      "priority": 50,
+      "need_proxy": false,
+      "note": "内置 PanSou 风格网页插件（当前上游 404，默认关闭）"
+    },
+    {
+      "id": "panyq_web",
+      "name": "网盘搜公开节点",
+      "kind": "web",
+      "level": 2,
+      "enabled": false,
+      "base_url": "https://www.pansearch.me",
+      "priority": 48,
+      "need_proxy": false,
+      "note": "内置多网盘聚合网页插件"
+    }
+  ]
+}

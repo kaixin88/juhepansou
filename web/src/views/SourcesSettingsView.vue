@@ -12,9 +12,13 @@ import {
   CheckCircle2,
   AlertTriangle,
   Sparkles,
+  Download,
+  Layers,
+  RotateCcw,
+  Copy,
 } from 'lucide-vue-next'
-import { apiFetch, AuthRequiredError, clearDesktopToken, isDesktop, setDesktopToken } from '../api'
-import type { AppSettings } from '../types'
+import { apiFetch, AuthRequiredError, clearDesktopToken, isDesktop, setDesktopToken, copyText, openExternalURL } from '../api'
+import type { AppSettings, CatalogStatus, SourceConfigItem, UpdateApplyResult, UpdateStatus } from '../types'
 
 const { passwordForced = false } = defineProps<{
   passwordForced?: boolean
@@ -45,6 +49,176 @@ const confirmPassword = ref('')
 const showPassword = ref(false)
 const savingPassword = ref(false)
 const savingAI = ref(false)
+
+const catalogStatus = ref<CatalogStatus | null>(null)
+const sourceItems = ref<SourceConfigItem[]>([])
+const levelOptions = ref<number[]>([1, 2, 3, 4, 5])
+const catalogLoading = ref(false)
+const catalogSyncing = ref(false)
+const savingSourceId = ref('')
+
+const updateInfo = ref<UpdateStatus | null>(null)
+const updateChecking = ref(false)
+const updateApplying = ref(false)
+const updateRestarting = ref(false)
+const updatePollMsg = ref('')
+
+function levelLabel(level: number) {
+  if (level === 1) return '一级（最高优先级）'
+  if (level === 2) return '二级（普通优先级）'
+  return `${level} 级`
+}
+
+function applySourcesResponse(res: { status?: CatalogStatus; sources?: SourceConfigItem[]; level_options?: number[] }) {
+  if (res.status) catalogStatus.value = res.status
+  if (Array.isArray(res.sources)) sourceItems.value = res.sources
+  if (Array.isArray(res.level_options) && res.level_options.length) levelOptions.value = res.level_options
+}
+
+async function loadSourcesConfig() {
+  catalogLoading.value = true
+  try {
+    const res = await apiFetch<any>('/api/console/sources-config')
+    applySourcesResponse(res)
+  } catch (e: any) {
+    if (e instanceof AuthRequiredError) emit('auth-required')
+    else showToast(e?.message || '加载搜索源配置失败', true)
+  } finally {
+    catalogLoading.value = false
+  }
+}
+
+async function saveSource(item: SourceConfigItem) {
+  if (savingSourceId.value) return
+  savingSourceId.value = item.id
+  try {
+    const res = await apiFetch<any>('/api/console/sources-config', {
+      method: 'PUT',
+      body: JSON.stringify({ id: item.id, level: item.level, enabled: item.enabled }),
+    })
+    applySourcesResponse(res)
+    showToast(`「${item.name}」已保存：${item.enabled ? levelLabel(item.level) : '已停用'}`)
+  } catch (e: any) {
+    if (e instanceof AuthRequiredError) emit('auth-required')
+    else showToast(e?.message || '保存搜索源配置失败', true)
+    await loadSourcesConfig()
+  } finally {
+    savingSourceId.value = ''
+  }
+}
+
+function onToggleSource(item: SourceConfigItem, e: Event) {
+  item.enabled = (e.target as HTMLInputElement).checked
+  void saveSource(item)
+}
+
+function onLevelSelect(item: SourceConfigItem, e: Event) {
+  item.level = Number((e.target as HTMLSelectElement).value)
+  void saveSource(item)
+}
+
+async function syncCatalog() {
+  if (catalogSyncing.value) return
+  catalogSyncing.value = true
+  try {
+    const res = await apiFetch<any>('/api/console/sources-config/sync', { method: 'POST' })
+    applySourcesResponse(res)
+    if (res.ok) showToast('已同步云端搜索源配置')
+    else showToast(res.error || '云端检测失败，已使用内置默认配置', true)
+  } catch (e: any) {
+    if (e instanceof AuthRequiredError) emit('auth-required')
+    else showToast(e?.message || '云端检测失败，已使用内置默认配置', true)
+    await loadSourcesConfig()
+  } finally {
+    catalogSyncing.value = false
+  }
+}
+
+async function resetSources() {
+  if (!window.confirm('确定清除手动调整，恢复云端配置中的默认等级与启用状态吗？')) return
+  try {
+    const res = await apiFetch<any>('/api/console/sources-config', { method: 'DELETE' })
+    applySourcesResponse(res)
+    showToast('已恢复默认搜索源配置')
+  } catch (e: any) {
+    if (e instanceof AuthRequiredError) emit('auth-required')
+    else showToast(e?.message || '恢复默认失败', true)
+  }
+}
+
+async function loadUpdateStatus() {
+  try {
+    const res = await apiFetch<{ ok: boolean; update: UpdateStatus }>('/api/console/update')
+    updateInfo.value = res.update
+  } catch {
+    // 更新检测失败不影响设置页其它功能。
+  }
+}
+
+async function checkUpdate() {
+  if (updateChecking.value || updateApplying.value) return
+  updateChecking.value = true
+  updatePollMsg.value = ''
+  try {
+    const res = await apiFetch<{ ok: boolean; update: UpdateStatus; error?: string }>('/api/console/update/check', { method: 'POST' })
+    updateInfo.value = res.update
+    if (res.ok) {
+      showToast(res.update.has_update ? `发现新版本 v${res.update.latest_version}` : '当前已是最新版本')
+    } else {
+      showToast(res.error || res.update?.error || '检查更新失败', true)
+    }
+  } catch (e: any) {
+    if (e instanceof AuthRequiredError) emit('auth-required')
+    else showToast(e?.message || '检查更新失败', true)
+  } finally {
+    updateChecking.value = false
+  }
+}
+
+async function applyUpdate() {
+  if (!updateInfo.value || updateApplying.value || updateRestarting.value) return
+  const target = updateInfo.value.latest_version || ''
+  if (!window.confirm(`确定升级到 v${target}？将自动从最快镜像下载并校验安装包，随后重启应用。`)) return
+  updateApplying.value = true
+  updatePollMsg.value = '正在从最快镜像下载并校验更新…'
+  try {
+    const res = await apiFetch<{ ok: boolean; result: UpdateApplyResult; update: UpdateStatus }>('/api/console/update/apply', { method: 'POST' })
+    updateInfo.value = res.update
+    updatePollMsg.value = res.result.message || '更新已安装，正在重启…'
+    updateRestarting.value = true
+    updateApplying.value = false
+    if (!desktopMode) void pollServerUpgrade(target)
+  } catch (e: any) {
+    updateApplying.value = false
+    updatePollMsg.value = ''
+    if (e instanceof AuthRequiredError) emit('auth-required')
+    else showToast(e?.message || '升级失败', true)
+  }
+}
+
+async function pollServerUpgrade(target: string) {
+  const deadline = Date.now() + 60000
+  while (Date.now() < deadline) {
+    await new Promise((r) => window.setTimeout(r, 1500))
+    try {
+      const res = await apiFetch<{ ok: boolean; version?: string }>('/api/v1/health')
+      if (res?.ok && (!target || !res.version || res.version === target)) {
+        updatePollMsg.value = `已升级到 v${res.version || target}，正在刷新页面…`
+        window.setTimeout(() => window.location.reload(), 900)
+        return
+      }
+    } catch {
+      // 服务/容器重启期间连接短暂中断属于正常现象。
+    }
+  }
+  updateRestarting.value = false
+  updatePollMsg.value = '等待服务重启超时：请确认 Docker 容器设置了自动重启，或手动重启服务后刷新页面。'
+}
+
+async function copyUpgradeHint() {
+  const ok = await copyText(updateInfo.value?.upgrade_hint || '')
+  showToast(ok ? '升级说明已复制' : '复制失败，请手动选择文本', !ok)
+}
 
 async function loadSettings() {
   loading.value = true
@@ -167,7 +341,11 @@ function submitSetPassword() {
   applyAdminPassword(pw)
 }
 
-onMounted(loadSettings)
+onMounted(() => {
+  void loadSettings()
+  void loadSourcesConfig()
+  void loadUpdateStatus()
+})
 </script>
 
 <template>
@@ -186,6 +364,99 @@ onMounted(loadSettings)
           <span>刷新</span>
         </button>
       </div>
+    </section>
+
+    <section v-if="settings" class="glass-card rounded-2xl p-3.5 sm:p-4 space-y-3">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <div class="h-10 w-10 rounded-2xl flex items-center justify-center shrink-0 bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
+            <Layers class="h-5 w-5" />
+          </div>
+          <div>
+            <h3 class="font-bold text-base flex items-center gap-2 flex-wrap">
+              <span>搜索源与优先级</span>
+              <span
+                v-if="catalogStatus"
+                class="text-[11px] px-2 py-0.5 rounded-full border font-medium"
+                :class="catalogStatus.source === 'cloud' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20' : 'bg-slate-500/10 text-slate-500 border-slate-500/20'"
+              >
+                {{ catalogStatus.source === 'cloud' ? '云端配置' : '内置默认' }}
+              </span>
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+              云端仓库 <code class="font-mono">catalog/sources.json</code> 记录搜索源地址与等级。应用首次打开及每天首次打开自动检测云端配置（多镜像节点竞速），无法联网或 JSON 无效时自动使用内置默认，避免出错。
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button @click="syncCatalog" :disabled="catalogSyncing || catalogLoading" class="btn-secondary text-xs">
+            <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': catalogSyncing }" />
+            <span>{{ catalogSyncing ? '检测中…' : '立即检测云端配置' }}</span>
+          </button>
+          <button @click="resetSources" :disabled="catalogSyncing || !!savingSourceId" class="btn-secondary text-xs" title="清除手动修改，恢复云端/默认等级与启用状态">
+            <RotateCcw class="h-3.5 w-3.5" />
+            <span>恢复默认</span>
+          </button>
+        </div>
+      </div>
+
+      <div v-if="catalogStatus" class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+        <span>配置版本 <b class="text-slate-700 dark:text-slate-200">#{{ catalogStatus.version }}</b></span>
+        <span v-if="catalogStatus.updated_at">更新于 {{ catalogStatus.updated_at }}</span>
+        <span>已启用 <b class="text-indigo-600 dark:text-indigo-300">{{ catalogStatus.enabled_count }}</b> / {{ catalogStatus.source_count }} 个源</span>
+        <span v-if="catalogStatus.checked_at">上次检测 {{ catalogStatus.checked_at.replace('T', ' ').slice(0, 19) }}</span>
+        <span v-if="catalogStatus.mirror_nodes?.length">镜像节点 {{ catalogStatus.mirror_nodes.length }} 个</span>
+      </div>
+      <div v-if="catalogStatus?.error" class="rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-700 dark:text-amber-300 leading-relaxed">
+        云端检测失败，已自动使用内置默认配置：{{ catalogStatus.error }}
+      </div>
+      <div class="rounded-xl bg-indigo-500/5 border border-indigo-500/15 px-3 py-2 text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+        等级数字越小优先级越高：<b class="text-slate-700 dark:text-slate-200">一级</b>搜索结果始终排在<b class="text-slate-700 dark:text-slate-200">二级</b>之前，同等级时 99盘 优先。初始仅 99盘（99pan.cn）为一级，其余为二级；可随时在下方下拉框修改等级或开关，立即生效并记为手动配置（「恢复默认」可清除手动覆盖）。
+      </div>
+
+      <div v-if="sourceItems.length" class="rounded-2xl border border-slate-200/60 dark:border-slate-800/60 divide-y divide-slate-200/60 dark:divide-slate-800/60 overflow-hidden">
+        <div
+          v-for="item in sourceItems"
+          :key="item.id"
+          class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 px-3 py-2.5 bg-slate-500/[0.02] dark:bg-slate-800/20"
+        >
+          <label class="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer">
+            <input
+              type="checkbox"
+              :checked="item.enabled"
+              @change="onToggleSource(item, $event)"
+              :disabled="savingSourceId === item.id"
+              class="w-4 h-4 rounded shrink-0"
+            />
+            <span
+              class="shrink-0 inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-semibold"
+              :class="item.level === 1 ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300' : 'bg-slate-500/10 text-slate-500 dark:text-slate-400'"
+            >
+              {{ item.level === 1 ? '一级' : item.level === 2 ? '二级' : item.level + '级' }}
+            </span>
+            <div class="min-w-0">
+              <div class="text-sm font-medium truncate flex items-center gap-1.5">
+                <span :class="item.enabled ? '' : 'text-slate-400 line-through'">{{ item.name }}</span>
+                <span v-if="item.overridden" class="text-[10px] px-1.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-300 shrink-0">已手动</span>
+              </div>
+              <div class="text-[11px] text-slate-400 dark:text-slate-500 truncate font-mono">{{ item.base_url }}</div>
+              <div v-if="item.note" class="text-[11px] text-slate-400 dark:text-slate-500 truncate">{{ item.note }}</div>
+            </div>
+          </label>
+          <div class="flex items-center gap-2 shrink-0 pl-6 sm:pl-0">
+            <select
+              :value="item.level"
+              @change="onLevelSelect(item, $event)"
+              :disabled="savingSourceId === item.id || !!savingSourceId"
+              class="h-8 rounded-lg border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-900 px-2 text-xs text-slate-700 dark:text-slate-200 outline-none focus:border-indigo-500"
+              aria-label="搜索源等级"
+            >
+              <option v-for="lv in levelOptions" :key="lv" :value="lv">{{ levelLabel(lv) }}</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <p v-else-if="catalogLoading" class="text-xs text-slate-400">正在加载搜索源配置…</p>
     </section>
 
     <section v-if="settings" class="glass-card rounded-2xl p-3.5 sm:p-4 space-y-3">
@@ -385,6 +656,97 @@ onMounted(loadSettings)
           <span>关闭管理密码</span>
         </button>
       </form>
+    </section>
+
+    <section v-if="settings && updateInfo" class="glass-card rounded-2xl p-3.5 sm:p-4 space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <div class="h-10 w-10 rounded-2xl flex items-center justify-center shrink-0 bg-cyan-500/15 text-cyan-600 dark:text-cyan-300">
+            <Download class="h-5 w-5" />
+          </div>
+          <div>
+            <h3 class="font-bold text-base flex items-center gap-2 flex-wrap">
+              <span>版本更新</span>
+              <span class="text-[11px] px-2 py-0.5 rounded-full border font-medium bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/20">
+                v{{ updateInfo.current_version }}
+              </span>
+              <span
+                v-if="updateInfo.supported && updateInfo.has_update"
+                class="text-[11px] px-2 py-0.5 rounded-full border font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20"
+              >
+                发现新版本 v{{ updateInfo.latest_version }}
+              </span>
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+              通过 GitHub Releases 的多镜像节点测速后选择最快节点下载安装包，并校验文件大小与 SHA256；应用每天首次打开自动检测一次。飞牛端由应用中心统一更新。
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0 flex-wrap">
+          <button
+            v-if="updateInfo.supported"
+            @click="checkUpdate"
+            :disabled="updateChecking || updateApplying || updateRestarting"
+            class="btn-secondary text-xs"
+          >
+            <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': updateChecking }" />
+            <span>{{ updateChecking ? '检测中…' : '检查更新' }}</span>
+          </button>
+          <button
+            v-if="updateInfo.supported && updateInfo.has_update && updateInfo.auto_update"
+            @click="applyUpdate"
+            :disabled="updateApplying || updateRestarting || updateChecking"
+            class="btn-primary text-xs"
+          >
+            <RefreshCw v-if="updateApplying || updateRestarting" class="h-3.5 w-3.5 animate-spin" />
+            <Download v-else class="h-3.5 w-3.5" />
+            <span>{{ updateApplying ? '正在升级…' : updateRestarting ? '正在重启…' : '立即升级' }}</span>
+          </button>
+          <button
+            v-if="updateInfo.supported && updateInfo.has_update && !updateInfo.auto_update && updateInfo.release_url"
+            @click="openExternalURL(updateInfo.release_url)"
+            class="btn-primary text-xs"
+          >
+            <Download class="h-3.5 w-3.5" />
+            <span>打开下载页</span>
+          </button>
+        </div>
+      </div>
+
+      <div v-if="!updateInfo.supported" class="rounded-xl border border-slate-200/70 dark:border-slate-800/70 bg-slate-500/5 px-3 py-2.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+        飞牛（fnOS）端由应用中心统一检测与更新，不提供应用内更新升级。当前版本 v{{ updateInfo.current_version }}。
+      </div>
+      <template v-else>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+          <span v-if="updateInfo.checked_at">上次检测 {{ updateInfo.checked_at.replace('T', ' ').slice(0, 19) }}</span>
+          <span v-else>尚未检测更新</span>
+          <span v-if="updateInfo.latest_version">最新版本 <b class="text-slate-700 dark:text-slate-200">v{{ updateInfo.latest_version }}</b></span>
+          <span v-if="updateInfo.asset_name">安装包 {{ updateInfo.asset_name }}</span>
+          <span v-if="updateInfo.asset_size">({{ (updateInfo.asset_size / 1024 / 1024).toFixed(1) }} MB)</span>
+        </div>
+        <div v-if="updateInfo.error" class="rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-700 dark:text-amber-300 leading-relaxed">
+          {{ updateInfo.error }}
+        </div>
+        <div
+          v-if="updateInfo.has_update && !updateInfo.auto_update && updateInfo.upgrade_hint"
+          class="rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2.5 space-y-2"
+        >
+          <div class="text-xs text-amber-800 dark:text-amber-200 leading-relaxed whitespace-pre-wrap">{{ updateInfo.upgrade_hint }}</div>
+          <button @click="copyUpgradeHint" class="btn-secondary text-[11px] py-1 px-2.5">
+            <Copy class="h-3 w-3" />
+            <span>复制升级说明</span>
+          </button>
+        </div>
+        <div v-if="updatePollMsg" class="rounded-xl border border-indigo-500/25 bg-indigo-500/5 px-3 py-2.5 text-xs text-indigo-700 dark:text-indigo-300 flex items-start gap-2 leading-relaxed">
+          <RefreshCw v-if="updateApplying || updateRestarting" class="h-3.5 w-3.5 mt-0.5 animate-spin shrink-0" />
+          <CheckCircle2 v-else class="h-3.5 w-3.5 mt-0.5 shrink-0" />
+          <span>{{ updatePollMsg }}（升级期间请勿关闭页面或断电）</span>
+        </div>
+        <details v-if="updateInfo.has_update && updateInfo.notes" class="rounded-xl border border-slate-200/60 dark:border-slate-800/60 bg-slate-500/[0.02] px-3 py-2">
+          <summary class="text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer">查看 v{{ updateInfo.latest_version }} 更新说明</summary>
+          <div class="mt-2 max-h-60 overflow-y-auto whitespace-pre-wrap text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">{{ updateInfo.notes }}</div>
+        </details>
+      </template>
     </section>
 
     <div

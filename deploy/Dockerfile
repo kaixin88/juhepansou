@@ -39,6 +39,7 @@ RUN go mod download
 
 COPY cmd/ ./cmd/
 COPY internal/ ./internal/
+COPY catalog/ ./catalog/
 # Use the freshly built Web UI dist from stage 1
 COPY --from=web-builder /src/internal/webui/dist ./internal/webui/dist
 
@@ -48,6 +49,7 @@ RUN GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
 # ---- Stage 3: Minimal runtime image ----
 FROM ${REGISTRY}alpine:${ALPINE_VERSION}
 ARG APK_MIRROR=""
+ARG APP_VERSION=1.2.0
 RUN if [ -n "${APK_MIRROR}" ]; then sed -i "s#https://dl-cdn.alpinelinux.org#http://${APK_MIRROR}#g" /etc/apk/repositories; fi \
     && apk add --no-cache ca-certificates tzdata su-exec sqlite \
     && addgroup -S -g 101 app && adduser -S -D -H -u 100 -G app app \
@@ -57,14 +59,17 @@ RUN if [ -n "${APK_MIRROR}" ]; then sed -i "s#https://dl-cdn.alpinelinux.org#htt
 WORKDIR /app
 COPY --from=go-builder /out/juhe-pan-search /app/juhe-pan-search
 COPY deploy/entrypoint.sh /app/entrypoint.sh
-RUN chmod +x /app/entrypoint.sh && chown app:app /app/entrypoint.sh
+RUN echo "${APP_VERSION}" > /app/VERSION \
+    && chmod +x /app/entrypoint.sh && chown app:app /app/entrypoint.sh /app/VERSION
 
 ENV HOST=0.0.0.0 \
     PORT=8080 \
     DATA_DIR=/app/data \
     CACHE_DIR=/app/data/cache \
     DB_PATH=/app/data/juhe.db \
-    TZ=Asia/Shanghai
+    TZ=Asia/Shanghai \
+    JUHE_EDITION=docker \
+    JUHE_STAGED_UPDATE=1
 
 VOLUME ["/app/data"]
 EXPOSE 8080

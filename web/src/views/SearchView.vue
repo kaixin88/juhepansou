@@ -34,6 +34,7 @@ import {
   type ResourceLink,
   type StreamLinkPayload,
   type StreamProgress,
+  type SourceConfigItem,
 } from '../types'
 
 const props = defineProps<{ prefill: string; seed: number; bookmarkSeed: number }>()
@@ -42,6 +43,17 @@ const emit = defineEmits<{ (e: 'subscribe'): void; (e: 'bookmark-saved'): void; 
 const query = ref('')
 const selectedPlatform = ref('')
 const sortMode = ref<'relevance' | 'updated'>('relevance')
+const selectedSource = ref('')
+const sourceChoices = ref<SourceConfigItem[]>([])
+
+async function loadSourceChoices() {
+  try {
+    const res = await apiFetch<{ sources: SourceConfigItem[] }>('/api/console/sources-config')
+    sourceChoices.value = (res.sources || []).filter((s) => s.enabled)
+  } catch {
+    // 来源下拉加载失败不影响正常搜索（默认全部来源）。
+  }
+}
 
 interface ResultRow {
   key: string
@@ -183,6 +195,7 @@ function buildParams(): string {
   p.set('page_size', '30')
   p.set('verify', 'stream')
   if (sortMode.value) p.set('sort', sortMode.value)
+  if (selectedSource.value) p.set('sources', selectedSource.value)
   return p.toString()
 }
 
@@ -431,9 +444,16 @@ watch(sortMode, () => {
   }
 })
 
+watch(selectedSource, () => {
+  if (hasSearched.value && query.value.trim()) {
+    runSearch()
+  }
+})
+
 onMounted(() => {
   loadRecentQueries()
   void loadSavedLinks()
+  void loadSourceChoices()
   window.addEventListener('keydown', handleKeydown)
   window.addEventListener('focus', loadSavedLinks)
 })
@@ -457,6 +477,9 @@ const hasRows = computed(() => rows.value.length > 0)
 const displayRows = computed(() => {
   if (sortMode.value !== 'updated') return rows.value
   return [...rows.value].sort((a, b) => {
+    const ta = a.item.tier || (a.item.from_99pan ? 1 : 2)
+    const tb = b.item.tier || (b.item.from_99pan ? 1 : 2)
+    if (ta !== tb) return ta - tb
     const pa = a.item.from_99pan ? 1 : 0
     const pb = b.item.from_99pan ? 1 : 0
     if (pa !== pb) return pb - pa
@@ -610,23 +633,35 @@ const activePlatformLabel = computed(() => (selectedPlatform.value ? getPlatform
 
         <!-- Sort / filters -->
         <div class="flex items-center justify-between gap-2 flex-wrap">
-          <div class="flex items-center gap-1 rounded-xl bg-slate-500/5 dark:bg-slate-800/50 p-0.5">
-            <button
-              type="button"
-              class="px-2.5 py-1 rounded-lg text-xs font-medium transition-colors"
-              :class="sortMode === 'relevance' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm' : 'text-slate-500 dark:text-slate-400'"
-              @click="sortMode = 'relevance'"
+          <div class="flex items-center gap-2 flex-wrap">
+            <div class="flex items-center gap-1 rounded-xl bg-slate-500/5 dark:bg-slate-800/50 p-0.5">
+              <button
+                type="button"
+                class="px-2.5 py-1 rounded-lg text-xs font-medium transition-colors"
+                :class="sortMode === 'relevance' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm' : 'text-slate-500 dark:text-slate-400'"
+                @click="sortMode = 'relevance'"
+              >
+                综合排序
+              </button>
+              <button
+                type="button"
+                class="px-2.5 py-1 rounded-lg text-xs font-medium transition-colors"
+                :class="sortMode === 'updated' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm' : 'text-slate-500 dark:text-slate-400'"
+                @click="sortMode = 'updated'"
+              >
+                最新更新
+              </button>
+            </div>
+            <select
+              v-model="selectedSource"
+              class="h-7 max-w-[11rem] rounded-lg border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-900 px-2 text-xs text-slate-600 dark:text-slate-300 outline-none focus:border-indigo-500"
+              title="选择搜索源；等级与启用状态可在「系统设置 → 搜索源与优先级」中调整"
             >
-              综合排序
-            </button>
-            <button
-              type="button"
-              class="px-2.5 py-1 rounded-lg text-xs font-medium transition-colors"
-              :class="sortMode === 'updated' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm' : 'text-slate-500 dark:text-slate-400'"
-              @click="sortMode = 'updated'"
-            >
-              最新更新
-            </button>
+              <option value="">全部搜索源</option>
+              <option v-for="s in sourceChoices" :key="s.id" :value="s.id">
+                {{ s.name }}{{ s.level === 1 ? ' · 一级' : '' }}
+              </option>
+            </select>
           </div>
         </div>
       </div>

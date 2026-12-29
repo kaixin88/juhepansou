@@ -20,7 +20,9 @@ go test ./...
 
 ## 部署与发布
 
-- 一键安装脚本：`install.sh`（`native` / `docker` / `uninstall`）
+- 一键安装脚本：`install.sh`（`native` / `docker` / `uninstall`）；原生安装写入 `run.sh` 包装脚本并设置 `JUHE_STAGED_UPDATE=1`，支持应用内一键升级
+- 云端搜索源与镜像目录：`catalog/sources.json`（搜索源地址与等级，默认 99盘 一级、其余二级）、`catalog/mirrors.json`（GitHub 加速镜像列表），通过 `//go:embed` 内置为默认值；`internal/appcatalog` 负责首次/每日首次多节点竞速拉取并在失败时回退内置默认
+- 更新检测与升级：`internal/updater` 支持 Windows/macOS 自动升级、Linux/Docker 持久化数据卷 `bin/` 暂存新程序并重启拉起，飞牛端禁用（由应用中心更新）；前端「设置」提供「搜索源与优先级」「版本更新」面板
 - Docker 镜像：`.github/workflows/docker-image.yml` 推送到 `ghcr.io/kaixin88/juhepansou`（linux/amd64 + linux/arm64）
 - Linux 发布资产：`juhe-pan-search-linux-amd64`、`juhe-pan-search-linux-arm64`
 - 飞牛应用包：Releases 中的 `JuhePanSearch.fpk`，打包脚本见 `fnos/build.ps1`（签名材料不入库）

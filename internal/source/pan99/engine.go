@@ -47,13 +47,14 @@ const (
 type Config struct {
 	Enabled   bool
 	BaseURL   string
+	Level     int
 	TimeoutMS int
 	ProxyURL  string
 }
 
 // DefaultConfig returns the opinionated default config (enabled, official API).
 func DefaultConfig() Config {
-	return Config{Enabled: true, BaseURL: DefaultBaseURL, TimeoutMS: defaultTimeoutMS}
+	return Config{Enabled: true, BaseURL: DefaultBaseURL, Level: 1, TimeoutMS: defaultTimeoutMS}
 }
 
 // Status reports live state of the 99pan source for status APIs / console.
@@ -61,6 +62,7 @@ type Status struct {
 	ID             string  `json:"id"`
 	Name           string  `json:"name"`
 	Type           string  `json:"type"`
+	Tier           int     `json:"tier"`
 	Enabled        bool    `json:"enabled"`
 	BaseURL        string  `json:"base_url"`
 	State          string  `json:"state"` // ready | degraded | disabled
@@ -98,6 +100,7 @@ type Engine struct {
 	mu       sync.RWMutex
 	store    *store.Store
 	enabled  bool
+	level    int
 	baseURL  string
 	timeout  time.Duration
 	proxyURL string
@@ -112,9 +115,11 @@ type Engine struct {
 func NewEngine(st *store.Store, cfg Config) *Engine {
 	baseURL := normalizeBaseURL(cfg.BaseURL)
 	timeout := timeoutFromMS(cfg.TimeoutMS)
+	level := normalizeLevel(cfg.Level)
 	return &Engine{
 		store:    st,
 		enabled:  cfg.Enabled,
+		level:    level,
 		baseURL:  baseURL,
 		timeout:  timeout,
 		proxyURL: strings.TrimSpace(cfg.ProxyURL),
@@ -132,6 +137,7 @@ func (e *Engine) UpdateConfig(cfg Config) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.enabled = cfg.Enabled
+	e.level = normalizeLevel(cfg.Level)
 	e.baseURL = normalizeBaseURL(cfg.BaseURL)
 	e.timeout = timeout
 	if proxy != e.proxyURL || timeoutChanged(e.client, timeout) {
@@ -150,6 +156,16 @@ func normalizeBaseURL(raw string) string {
 		b = DefaultBaseURL
 	}
 	return b
+}
+
+func normalizeLevel(level int) int {
+	if level < 1 {
+		return 1
+	}
+	if level > 5 {
+		return 5
+	}
+	return level
 }
 
 func timeoutFromMS(ms int) time.Duration {
@@ -178,6 +194,7 @@ func (e *Engine) Status() Status {
 		ID:             SourceID,
 		Name:           SourceName,
 		Type:           Type,
+		Tier:           e.level,
 		Enabled:        e.enabled,
 		BaseURL:        e.baseURL,
 		State:          "ready",
@@ -224,6 +241,18 @@ func (e *Engine) SearchAll(ctx context.Context, req model.SearchRequest) []model
 	if !enabled {
 		return nil
 	}
+	if len(req.Sources) > 0 {
+		allowed := false
+		for _, id := range req.Sources {
+			if strings.EqualFold(strings.TrimSpace(id), SourceID) {
+				allowed = true
+				break
+			}
+		}
+		if !allowed {
+			return nil
+		}
+	}
 	minLen := utf8.RuneCountInString(q)
 	if minLen < minQueryRunes {
 		// 99pan requires at least 2 characters; skip instead of provoking HTTP 400.
@@ -237,10 +266,14 @@ func (e *Engine) SearchAll(ctx context.Context, req model.SearchRequest) []model
 
 func (e *Engine) searchOne(ctx context.Context, query string) model.SourceResult {
 	start := time.Now()
+	e.mu.RLock()
+	level := normalizeLevel(e.level)
+	e.mu.RUnlock()
 	res := model.SourceResult{
 		SourceID:   SourceID,
 		SourceName: SourceName,
 		SourceType: Type,
+		Tier:       level,
 	}
 	cacheKey := CacheKey(query)
 

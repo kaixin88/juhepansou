@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"juhe-pan-search/internal/aggregator"
+	"juhe-pan-search/internal/appcatalog"
 	"juhe-pan-search/internal/config"
 	"juhe-pan-search/internal/model"
 	"juhe-pan-search/internal/netutil"
@@ -22,7 +23,9 @@ import (
 	"juhe-pan-search/internal/source/pansou"
 	"juhe-pan-search/internal/store"
 	"juhe-pan-search/internal/subscription"
+	"juhe-pan-search/internal/updater"
 	"juhe-pan-search/internal/verifier"
+	"juhe-pan-search/internal/version"
 	"juhe-pan-search/internal/webui"
 )
 
@@ -44,6 +47,8 @@ type Server struct {
 	verifier      *verifier.Engine
 	agg           *aggregator.Aggregator
 	subs          *subscription.Manager
+	catalogMgr    *appcatalog.Manager
+	updaterSvc    *updater.Service
 	sessionSecret string
 	rateMu        sync.Mutex
 	rateMap       map[string]*ipWindow
@@ -64,6 +69,12 @@ type Server struct {
 func (s *Server) SetRequireAdminPassword(required bool) {
 	s.requireAdminPassword = required
 }
+
+// SetCatalogManager wires the cloud search-source catalog manager.
+func (s *Server) SetCatalogManager(m *appcatalog.Manager) { s.catalogMgr = m }
+
+// SetUpdateService wires the update checker/upgrader used by console routes.
+func (s *Server) SetUpdateService(u *updater.Service) { s.updaterSvc = u }
 
 // ConsolePasswordEnabled reports whether the console currently requires a
 // password login (either a configured password or the fnOS forced policy).
@@ -151,6 +162,11 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("/api/console/stats", s.requireConsole(s.handleStats))
 
 	s.mux.HandleFunc("/api/console/plugins", s.requireConsole(s.handleConsolePlugins))
+	s.mux.HandleFunc("/api/console/sources-config", s.requireConsole(s.handleSourcesConfig))
+	s.mux.HandleFunc("/api/console/sources-config/sync", s.requireConsole(s.handleSourcesSync))
+	s.mux.HandleFunc("/api/console/update", s.requireConsole(s.handleUpdateStatus))
+	s.mux.HandleFunc("/api/console/update/check", s.requireConsole(s.handleUpdateCheck))
+	s.mux.HandleFunc("/api/console/update/apply", s.requireConsole(s.handleUpdateApply))
 	s.mux.HandleFunc("/api/console/settings", s.requireConsole(s.handleConsoleSettings))
 	s.mux.HandleFunc("/api/console/admin-password", s.requireConsole(s.handleSetAdminPassword))
 	s.mux.HandleFunc("/api/console/ai-toggle", s.requireConsole(s.handleAIToggle))
@@ -430,6 +446,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 		"ok":      true,
 		"service": "juhe-pan-search",
 		"name":    "聚合网盘搜索",
+		"version": version.Version,
 		"time":    model.NowISO(),
 	})
 }
@@ -694,11 +711,15 @@ func countEnabledPlugins(list []model.PluginConfig) int {
 // --- Handlers: Sources / Plugins / Settings ---
 
 func (s *Server) handleV1Sources(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{
+	resp := map[string]any{
 		"ok":      true,
 		"pan99":   s.pan99Eng.Status(),
 		"plugins": s.pansouEng.ListStatuses(),
-	})
+	}
+	if s.catalogMgr != nil {
+		resp["catalog"] = s.catalogMgr.Status()
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 func (s *Server) handleConsolePlugins(w http.ResponseWriter, r *http.Request) {
@@ -851,6 +872,7 @@ func (s *Server) reloadRuntimeConfigs() error {
 	s.pan99Eng.UpdateConfig(pan99.Config{
 		Enabled:   cfg.Pan99Enabled,
 		BaseURL:   cfg.Pan99BaseURL,
+		Level:     cfg.Pan99Level,
 		TimeoutMS: cfg.Pan99TimeoutMS,
 		ProxyURL:  proxyURL,
 	})

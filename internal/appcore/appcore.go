@@ -15,12 +15,15 @@ import (
 
 	"juhe-pan-search/internal/aggregator"
 	"juhe-pan-search/internal/api"
+	"juhe-pan-search/internal/appcatalog"
 	"juhe-pan-search/internal/config"
 	"juhe-pan-search/internal/source/pan99"
 	"juhe-pan-search/internal/source/pansou"
 	"juhe-pan-search/internal/store"
 	"juhe-pan-search/internal/subscription"
+	"juhe-pan-search/internal/updater"
 	"juhe-pan-search/internal/verifier"
+	"juhe-pan-search/internal/version"
 )
 
 // Options controls optional runtime behaviour shared by both entry points.
@@ -33,6 +36,14 @@ type Options struct {
 	// accessed without logging in. Only the fnOS FPK build sets this; desktop,
 	// Linux and Docker editions are passwordless unless the owner enables one.
 	RequireAdminPassword bool
+	// Edition identifies the runtime packaging for the updater: windows, macos,
+	// linux or docker. Empty falls back to runtime.GOOS.
+	Edition string
+	// StagedUpdate means the launcher prefers <DataDir>/bin/juhe-pan-search
+	// (Docker entrypoint and updated systemd wrapper set this).
+	StagedUpdate bool
+	// DisableUpdater turns off update checks entirely (fnOS uses the app center).
+	DisableUpdater bool
 }
 
 // App owns the initialised backend components and background scheduler.
@@ -45,6 +56,8 @@ type App struct {
 	Verifier      *verifier.Engine
 	Aggregator    *aggregator.Aggregator
 	Subscriptions *subscription.Manager
+	Catalog       *appcatalog.Manager
+	Updater       *updater.Service
 	DefaultKey    string
 	InitialPwd    string
 	PwdCreated    bool
@@ -122,6 +135,7 @@ func Open(cfg config.Config, opts Options) (*App, error) {
 	pan99Eng := pan99.NewEngine(st, pan99.Config{
 		Enabled:   settings.Pan99Enabled,
 		BaseURL:   settings.Pan99BaseURL,
+		Level:     settings.Pan99Level,
 		TimeoutMS: settings.Pan99TimeoutMS,
 		ProxyURL:  proxyURL,
 	})
@@ -151,6 +165,19 @@ func Open(cfg config.Config, opts Options) (*App, error) {
 	if opts.DesktopAuth {
 		srv.EnableDesktopAuth()
 	}
+	// Cloud-published search-source catalog and GitHub mirror configuration.
+	catalogMgr := appcatalog.New(st, appcatalog.Options{})
+	updSvc := updater.New(updater.Options{
+		Store:          st,
+		DataDir:        cfg.DataDir,
+		Edition:        opts.Edition,
+		CurrentVersion: version.Version,
+		Disabled:       opts.RequireAdminPassword || opts.DisableUpdater,
+		StagedUpdate:   opts.StagedUpdate,
+		Mirrors:        catalogMgr.Mirrors,
+	})
+	srv.SetCatalogManager(catalogMgr)
+	srv.SetUpdateService(updSvc)
 
 	// Background scheduler for saved share-link anonymous patrol and cache pruning.
 	scheduler := cron.New()
@@ -187,7 +214,7 @@ func Open(cfg config.Config, opts Options) (*App, error) {
 	}()
 
 	ok = true
-	return &App{
+	app := &App{
 		Cfg:           cfg,
 		Store:         st,
 		Server:        srv,
@@ -196,12 +223,49 @@ func Open(cfg config.Config, opts Options) (*App, error) {
 		Verifier:      verEng,
 		Aggregator:    agg,
 		Subscriptions: subMgr,
+		Catalog:       catalogMgr,
+		Updater:       updSvc,
 		DefaultKey:    defaultKey.KeyMasked,
 		InitialPwd:    initialPwd,
 		PwdCreated:    pwdCreated,
 		cron:          scheduler,
 		stopCh:        stopCh,
-	}, nil
+	}
+	catalogMgr.SetOnReload(func() { app.ReloadRuntime() })
+	catalogMgr.Start()
+	updSvc.StartDaily(stopCh)
+	return app, nil
+}
+
+// ReloadRuntime re-reads source settings from SQLite into the live engines
+// after a cloud catalog sync or a settings dropdown change.
+func (a *App) ReloadRuntime() {
+	if a == nil || a.Store == nil {
+		return
+	}
+	settings, err := a.Store.GetSettings()
+	if err != nil {
+		log.Printf("[聚合网盘搜索] 重新加载设置失败: %v", err)
+		return
+	}
+	proxyURL := settings.ProxyURL
+	if proxyURL == "" {
+		proxyURL = a.Cfg.HTTPProxy
+	}
+	if a.Pan99 != nil {
+		a.Pan99.UpdateConfig(pan99.Config{
+			Enabled:   settings.Pan99Enabled,
+			BaseURL:   settings.Pan99BaseURL,
+			Level:     settings.Pan99Level,
+			TimeoutMS: settings.Pan99TimeoutMS,
+			ProxyURL:  proxyURL,
+		})
+	}
+	if a.PanSou != nil {
+		if plugins, err := a.Store.ListPlugins(); err == nil {
+			a.PanSou.SyncConfigs(plugins, proxyURL, settings.MaxPanSouConcurrency)
+		}
+	}
 }
 
 // Close stops background jobs and closes the SQLite store. Safe to call twice.
@@ -212,6 +276,9 @@ func (a *App) Close() {
 	a.closeOnce.Do(func() {
 		if a.stopCh != nil {
 			close(a.stopCh)
+		}
+		if a.Catalog != nil {
+			a.Catalog.Stop()
 		}
 		if a.cron != nil {
 			a.cron.Stop()
