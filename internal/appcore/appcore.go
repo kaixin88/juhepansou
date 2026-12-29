@@ -44,6 +44,9 @@ type Options struct {
 	StagedUpdate bool
 	// DisableUpdater turns off update checks entirely (fnOS uses the app center).
 	DisableUpdater bool
+	// FixedEdition builds the offline fixed variant: no cloud search-source
+	// catalog sync and no in-app update service.
+	FixedEdition bool
 }
 
 // App owns the initialised backend components and background scheduler.
@@ -166,18 +169,28 @@ func Open(cfg config.Config, opts Options) (*App, error) {
 		srv.EnableDesktopAuth()
 	}
 	// Cloud-published search-source catalog and GitHub mirror configuration.
-	catalogMgr := appcatalog.New(st, appcatalog.Options{})
-	updSvc := updater.New(updater.Options{
-		Store:          st,
-		DataDir:        cfg.DataDir,
-		Edition:        opts.Edition,
-		CurrentVersion: version.Version,
-		Disabled:       opts.RequireAdminPassword || opts.DisableUpdater,
-		StagedUpdate:   opts.StagedUpdate,
-		Mirrors:        catalogMgr.Mirrors,
-	})
-	srv.SetCatalogManager(catalogMgr)
-	srv.SetUpdateService(updSvc)
+	// The fixed edition is offline: it applies only the embedded defaults and
+	// never contacts the cloud catalog or creates an updater service.
+	var catalogMgr *appcatalog.Manager
+	var updSvc *updater.Service
+	if opts.FixedEdition {
+		catalogMgr = appcatalog.New(st, appcatalog.Options{Fixed: true})
+		srv.SetFixedEdition(true)
+		srv.SetCatalogManager(catalogMgr)
+	} else {
+		catalogMgr = appcatalog.New(st, appcatalog.Options{})
+		updSvc = updater.New(updater.Options{
+			Store:          st,
+			DataDir:        cfg.DataDir,
+			Edition:        opts.Edition,
+			CurrentVersion: version.Version,
+			Disabled:       opts.RequireAdminPassword || opts.DisableUpdater,
+			StagedUpdate:   opts.StagedUpdate,
+			Mirrors:        catalogMgr.Mirrors,
+		})
+		srv.SetCatalogManager(catalogMgr)
+		srv.SetUpdateService(updSvc)
+	}
 
 	// Background scheduler for saved share-link anonymous patrol and cache pruning.
 	scheduler := cron.New()
@@ -232,8 +245,16 @@ func Open(cfg config.Config, opts Options) (*App, error) {
 		stopCh:        stopCh,
 	}
 	catalogMgr.SetOnReload(func() { app.ReloadRuntime() })
-	catalogMgr.Start()
-	updSvc.StartDaily(stopCh)
+	if opts.FixedEdition {
+		// Re-read the embedded fixed catalog that appcatalog.New just applied
+		// so the already-created engines use the same source URLs and levels.
+		app.ReloadRuntime()
+	} else {
+		catalogMgr.Start()
+		if updSvc != nil {
+			updSvc.StartDaily(stopCh)
+		}
+	}
 	return app, nil
 }
 

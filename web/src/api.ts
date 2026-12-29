@@ -12,6 +12,7 @@ export interface DesktopInfo {
   apiBase?: string
   version?: string
   dataDir?: string
+  edition?: 'standard' | 'fixed'
 }
 
 export function desktopInfo(): DesktopInfo | null {
@@ -25,6 +26,10 @@ export function isDesktop(): boolean {
 
 export function desktopDataDir(): string {
   return desktopInfo()?.dataDir || ''
+}
+
+export function isFixedEdition(): boolean {
+  return desktopInfo()?.edition === 'fixed'
 }
 
 function desktopURL(path: string): string {

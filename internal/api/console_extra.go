@@ -7,6 +7,10 @@ import (
 )
 
 func (s *Server) handleSourcesConfig(w http.ResponseWriter, r *http.Request) {
+	if s.fixedEdition {
+		http.NotFound(w, r)
+		return
+	}
 	if s.catalogMgr == nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "搜索源配置模块未初始化"})
 		return
@@ -48,6 +52,10 @@ func (s *Server) handleSourcesConfig(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleSourcesSync(w http.ResponseWriter, r *http.Request) {
+	if s.fixedEdition {
+		http.NotFound(w, r)
+		return
+	}
 	if s.catalogMgr == nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "搜索源配置模块未初始化"})
 		return
@@ -80,6 +88,10 @@ func (s *Server) writeSourcesView(w http.ResponseWriter, view appcatalog.ConfigV
 }
 
 func (s *Server) handleUpdateStatus(w http.ResponseWriter, r *http.Request) {
+	if s.fixedEdition {
+		http.NotFound(w, r)
+		return
+	}
 	if s.updaterSvc == nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "更新模块未初始化"})
 		return
@@ -92,6 +104,10 @@ func (s *Server) handleUpdateStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
+	if s.fixedEdition {
+		http.NotFound(w, r)
+		return
+	}
 	if s.updaterSvc == nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "更新模块未初始化"})
 		return
@@ -109,6 +125,10 @@ func (s *Server) handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
+	if s.fixedEdition {
+		http.NotFound(w, r)
+		return
+	}
 	if s.updaterSvc == nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "更新模块未初始化"})
 		return

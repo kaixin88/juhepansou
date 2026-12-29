@@ -22,6 +22,7 @@ import {
   clearDesktopToken,
   desktopDataDir,
   isDesktop,
+  isFixedEdition,
   openDesktopDataDir,
   setDesktopToken,
 } from './api'
@@ -47,6 +48,7 @@ const mobileSearchSeed = ref(0)
 const bookmarkSeed = ref(0)
 const subsSeed = ref(0)
 const desktopMode = ref(isDesktop())
+const fixedEdition = ref(isFixedEdition())
 const desktopDataPath = ref(desktopDataDir())
 
 function goTab(tab: Tab) {
@@ -186,7 +188,7 @@ onMounted(() => {
               v-if="desktopMode"
               class="shrink-0 text-[9px] font-semibold px-1.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 border border-indigo-500/20"
             >
-              桌面版
+              {{ fixedEdition ? 'fixed' : '桌面版' }}
             </span>
           </div>
           <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">多平台聚合 · 逐条检测 · 分享收藏</div>

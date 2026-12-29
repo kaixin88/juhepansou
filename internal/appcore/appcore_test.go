@@ -90,3 +90,17 @@ func TestOpenPasswordPolicyByPlatform(t *testing.T) {
 	}
 	app.Close()
 }
+func TestFixedEditionHasNoUpdaterAndUsesEmbeddedSources(t *testing.T) {
+	cfg := testConfig(t)
+	app, err := Open(cfg, Options{FixedEdition: true})
+	if err != nil {
+		t.Fatalf("open fixed edition: %v", err)
+	}
+	defer app.Close()
+	if app.Updater != nil {
+		t.Fatal("fixed edition must not create an updater service")
+	}
+	if app.Catalog == nil || app.Catalog.Status().Source != "default" || app.Catalog.Status().EnabledCount != 10 {
+		t.Fatalf("fixed edition must apply embedded default catalog: %+v", app.Catalog)
+	}
+}

@@ -91,14 +91,18 @@ type SourceUpdate struct {
 type Options struct {
 	Now   func() time.Time
 	Fetch func(ctx context.Context, candidates []string, validate func([]byte) error, timeout time.Duration) ([]byte, string, error)
+	// Fixed builds the offline fixed edition: only the embedded 10 enabled
+	// sources are applied, no cloud cache is loaded and no network check runs.
+	Fixed bool
 }
 
 // Manager owns the effective catalog and its persistence.
 type Manager struct {
-	st      *store.Store
-	now     func() time.Time
-	fetch   func(ctx context.Context, candidates []string, validate func([]byte) error, timeout time.Duration) ([]byte, string, error)
+	st       *store.Store
+	now      func() time.Time
+	fetch    func(ctx context.Context, candidates []string, validate func([]byte) error, timeout time.Duration) ([]byte, string, error)
 	onReload func()
+	fixed    bool
 
 	mu      sync.RWMutex
 	sources catalog.SourcesFile
@@ -117,6 +121,7 @@ func New(st *store.Store, opts Options) *Manager {
 		st:     st,
 		now:    opts.Now,
 		fetch:  opts.Fetch,
+		fixed:  opts.Fixed,
 		doneCh: make(chan struct{}),
 	}
 	if m.now == nil {
@@ -126,6 +131,15 @@ func New(st *store.Store, opts Options) *Manager {
 		m.fetch = fetchFastest
 	}
 	m.sources = catalog.DefaultSources()
+	m.mirrors = catalog.DefaultMirrors()
+	if m.fixed {
+		m.status = m.defaultStatus()
+		m.refreshStatusCountsLocked()
+		if err := m.applyCatalog(m.sources); err != nil {
+			log.Printf("[聚合网盘搜索] 应用内置搜索源配置失败: %v", err)
+		}
+		return m
+	}
 	if raw := st.GetRawSetting(keySourcesJSON); strings.TrimSpace(raw) != "" {
 		if f, err := catalog.ParseSources([]byte(raw)); err == nil {
 			m.sources = f
@@ -157,6 +171,9 @@ func (m *Manager) SetOnReload(fn func()) {
 
 // Start kicks off the daily first-open sync in the background.
 func (m *Manager) Start() {
+	if m.fixed {
+		return
+	}
 	m.startOnce.Do(func() {
 		ctx, cancel := context.WithCancel(context.Background())
 		m.cancel = cancel
@@ -240,6 +257,9 @@ func (m *Manager) refreshStatusCountsLocked() {
 // catalog was already checked today. Failures still return a valid fallback
 // Status plus a non-nil error for logging/UI.
 func (m *Manager) Sync(ctx context.Context, force bool) (Status, error) {
+	if m.fixed {
+		return m.Status(), fmt.Errorf("fixed 版本不联网同步搜索源配置")
+	}
 	now := m.now()
 	todayStr := today(now)
 	m.mu.RLock()
@@ -406,7 +426,10 @@ func (m *Manager) saveOverrides(ov map[string]SourceOverride) error {
 // applyCatalog writes catalog defaults to SQLite while honouring manual user
 // overrides for level/enabled. Called on cloud sync success, fallback, and reset.
 func (m *Manager) applyCatalog(cat catalog.SourcesFile) error {
-	ov := m.overrides()
+	ov := map[string]SourceOverride{}
+	if !m.fixed {
+		ov = m.overrides()
+	}
 	settings, err := m.st.GetSettings()
 	if err != nil {
 		return err
@@ -525,6 +548,9 @@ func (m *Manager) Views() ConfigView {
 // UpdateSources applies one or more dropdown changes immediately and remembers
 // them as user overrides so later cloud syncs will not revert them.
 func (m *Manager) UpdateSources(updates []SourceUpdate) (ConfigView, error) {
+	if m.fixed {
+		return m.Views(), fmt.Errorf("fixed 版本不支持修改搜索源配置")
+	}
 	if len(updates) == 0 {
 		return m.Views(), fmt.Errorf("没有需要保存的搜索源配置")
 	}
@@ -602,6 +628,9 @@ func (m *Manager) UpdateSources(updates []SourceUpdate) (ConfigView, error) {
 // ResetOverrides clears all manual dropdown overrides and re-applies the
 // effective (cloud or built-in default) catalog.
 func (m *Manager) ResetOverrides() (ConfigView, error) {
+	if m.fixed {
+		return m.Views(), fmt.Errorf("fixed 版本不支持修改搜索源配置")
+	}
 	if err := m.st.SetRawSetting(keyOverrides, ""); err != nil {
 		return m.Views(), err
 	}

@@ -275,6 +275,7 @@ GitHub Releases 需要上传：
 - `juhe-pan-search-linux-amd64`、`juhe-pan-search-linux-arm64`：Linux 原生单文件程序；
 - `juhepansou-desktop-windows-amd64.zip`（内含 `juhepansou.exe`）与 `juhepansou.exe`：Windows 64 位桌面版；
 - `juhepansou-desktop-windows-386.zip`（内含 `juhepansou-386.exe`）与 `juhepansou-386.exe`：Windows 32 位桌面版；
+- fixed 版单独发布在 tag `fixed-v<版本>` 的 prerelease Release（标题 `聚合网盘搜索 v<版本> fixed`，与标准版同版本号；必须勾选 prerelease，避免抢占 `/releases/latest` 影响标准版更新检测）：`juhepansou-v<版本>-fixed-windows-64bit.exe/.zip`（64 位）、`juhepansou-v<版本>-fixed-windows-32bit.exe/.zip`（32 位），zip 内含同名目录、exe 和 `使用说明.txt`；
 - `juhepansou-desktop-macos-universal.zip`、`juhepansou-desktop-macos-universal.dmg`：macOS 通用版（Intel + Apple Silicon）；
 - 源码压缩包由 GitHub 自动生成。
 
@@ -294,8 +295,8 @@ Docker 镜像通过 GitHub Actions 使用 `GITHUB_TOKEN` 推送到 `ghcr.io/kaix
 
 架构要点：
 
-- `main()` 在调用 `wails.Run` 前同步执行后端初始化：`appcore.Open(cfg, appcore.Options{DesktopAuth: true})` 初始化 SQLite、默认 API Key、来源、检测、聚合、订阅与后台任务（桌面端不强制管理密码），并额外启动一个**只绑定 `127.0.0.1`** 的本地 HTTP API 服务，复用 `core.Server.Handler()`：默认优先监听固定端口 `8520`，被占用时回退 `127.0.0.1:0` 随机空闲端口，实际地址注入前端并在「AI 调用 / API 与密钥」页面显示，方便 AI 客户端稳定配置。SSE 流式搜索、fetch 与跨源请求都走这个回环端口，不监听任何局域网或公网网卡；
-- Wails AssetServer 仅负责提供内嵌前端：`/` 与 `/index.html` 读取 `webui.Assets()` 的 index.html 并注入 `window.__JUHE_DESKTOP__={apiBase,version,dataDir}`，其余静态资源请求转发给 `core.Server.Handler()`；
+- `main()` 在调用 `wails.Run` 前同步执行后端初始化：`appcore.Open(cfg, appcore.Options{DesktopAuth: true, Edition: runtime.GOOS, FixedEdition: fixedEdition})`；`-tags fixed` 构建时 `fixedEdition=true`，`appcore` 不创建更新服务，搜索源目录只应用内嵌 `catalog/sources.json` 的 10 个默认启用源且不发起任何云端检测，`/api/console/update*` 与 `/api/console/sources-config*` 返回 404，前端 `desktopInfo.edition="fixed"` 据此隐藏「搜索源与优先级」「版本更新」面板并在标题栏/侧栏显示 `fixed`；标准版保持全部在线功能；
+- Wails AssetServer 仅负责提供内嵌前端：`/` 与 `/index.html` 读取 `webui.Assets()` 的 index.html 并注入 `window.__JUHE_DESKTOP__={apiBase,version,dataDir,edition}`，其余静态资源请求转发给 `core.Server.Handler()`；
 - 前端 `web/src/api.ts` 在桌面模式下把所有 `/api/...` 请求发往注入的 `apiBase`（`credentials: 'omit'`）；若用户手动启用管理密码，登录后把 `desktop_token` 存入 `localStorage` 的 `juhe_desktop_session`，后续请求带 `X-Juhe-Desktop-Session` 头；`web/src/main.ts` 全局拦截 `http/https` 的 `<a href>`，改用系统默认浏览器打开；
 - 桌面模式下不显示 IPv6 公网监听设置卡片（`SourcesSettingsView.vue`）；
 - Wails 绑定了 `DesktopApp` 的三个方法：`GetVersion()`、`OpenDataDir()`、`OpenExternalURL(raw)`（仅允许 http/https）。
@@ -317,13 +318,20 @@ cd desktop
 wails build -s -skipbindings -nosyncgomod -clean -platform windows/amd64
 wails build -s -skipbindings -nosyncgomod -clean -platform windows/386
 
+# fixed 版（同一套代码，额外传入 fixed 构建标签）
+wails build -s -skipbindings -nosyncgomod -clean -tags fixed -platform windows/amd64
+wails build -s -skipbindings -nosyncgomod -clean -tags fixed -platform windows/386
+
+# 一键构建标准版 + fixed 版全部 Windows 64/32 安装包并输出到 dist/
+pwsh -File scripts/build-windows.ps1
+
 # macOS 通用版（Intel + Apple Silicon，需在 macOS 上构建，产物 desktop/build/bin/juhepansou.app）
 wails build -s -skipbindings -nosyncgomod -clean -platform darwin/universal
 ```
 
 配置与打包细节：
 
-- 版本号：`desktop/wails.json` 的 `info.productVersion`、`desktop/main.go` 的默认 `appVersion`、`desktop/build/windows/info.json` 的版本资源需与发布版本保持一致；Wails 的 `-ldflags` 不会透传自定义 `-X`，所以以源码默认值为准；
+- 版本号：`internal/version/version.go` 是所有版本与 fixed 版的唯一版本源，`scripts/build-windows.ps1` 会据此同步 `desktop/wails.json` 的 `info.productVersion` 与 `desktop/build/windows/info.json` 的版本资源；构建 fixed 包时脚本会临时把产品名/文件描述写成 `聚合网盘搜索 fixed` / `聚合网盘搜索 v<版本> fixed`，构建结束后恢复标准版元数据；
 - 图标：`desktop/build/appicon.png`（1024×1024）是唯一图标源，Wails 构建 Windows 时生成 `desktop/build/windows/icon.ico`，构建 macOS 时生成 `Contents/Resources/iconfile.icns`；
 - macOS：`desktop/build/darwin/Info.plist` 的 bundle id 为 `cn.kaixin88.juhepansou`，已配置 `NSAppTransportSecurity` 允许访问本机回环 HTTP 服务；未签名/未公证，发布包做 ad-hoc 签名（`codesign --force --deep --sign -`）；
 - Windows：`desktop/build/windows/info.json` 使用字面量 `0409` 语言版本资源；`desktop/build/bin/` 与 `desktop/*-res.syso` 已在 `.gitignore` 中忽略，不要提交构建产物；

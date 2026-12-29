@@ -26,6 +26,7 @@ go test ./...
 - Docker 镜像：`.github/workflows/docker-image.yml` 推送到 `ghcr.io/kaixin88/juhepansou`（linux/amd64 + linux/arm64）
 - Linux 发布资产：`juhe-pan-search-linux-amd64`、`juhe-pan-search-linux-arm64`
 - Windows 发布资产（每个版本都必须同时提供）：64 位 `juhepansou.exe` + `juhepansou-desktop-windows-amd64.zip`，32 位 `juhepansou-386.exe` + `juhepansou-desktop-windows-386.zip`；应用内更新按系统位数分别选择这两个 exe，工作流 `.github/workflows/desktop.yml` 已包含 `windows/amd64` 与 `windows/386` 矩阵
+- Windows fixed 版本（每个版本都必须同步构建发布，版本号与标准版相同）：通过 `-tags fixed` 构建，禁用在线更新与云端搜索源（`appcore.Options{FixedEdition:true}`），窗口标题为 `聚合网盘搜索 v<版本> fixed`；资产为 64 位 `juhepansou-v<版本>-fixed-windows-64bit.exe/.zip` 与 32 位 `juhepansou-v<版本>-fixed-windows-32bit.exe/.zip`。本地一键构建标准版 + fixed 版（Windows 64/32 共 4 个 exe 与 4 个 zip）：`pwsh -File scripts/build-windows.ps1`；fixed 版发布到独立 Release（tag `fixed-v<版本>`，标题 `聚合网盘搜索 v<版本> fixed`），必须设为 prerelease 以免抢占 `/releases/latest` 影响标准版在线更新
 - 飞牛应用包：Releases 中的 `JuhePanSearch.fpk`，打包脚本见 `fnos/build.ps1`（签名材料不入库）
 
 ## 开发约定

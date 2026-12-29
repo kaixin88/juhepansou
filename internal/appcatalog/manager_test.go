@@ -192,3 +192,57 @@ func mustPlugins(t *testing.T, st *store.Store) []model.PluginConfig {
 	}
 	return ps
 }
+func TestFixedManagerUsesEmbeddedDefaultsWithoutNetwork(t *testing.T) {
+	now := time.Date(2026, 12, 30, 10, 0, 0, 0, time.Local)
+	calls := 0
+	fetch := func(context.Context, []string, func([]byte) error, time.Duration) ([]byte, string, error) {
+		calls++
+		return nil, "", errors.New("network must not be used by fixed edition")
+	}
+	st, err := store.Open(filepath.Join(t.TempDir(), "fixed.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	// Simulate a user override and cached cloud data left by another edition.
+	level := 4
+	if err := st.SetRawSetting(keyOverrides, `{"99pan":{"level":4},"pansou_public":{"enabled":false}}`); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetRawSetting(keySourcesJSON, `{"schema":1,"version":99,"sources":[{"id":"99pan","name":"99盘搜索","kind":"pan99_api","level":1,"enabled":true,"base_url":"https://cloud.example.com"}]}`); err != nil {
+		t.Fatal(err)
+	}
+	settings, _ := st.GetSettings()
+	settings.Pan99Level = level
+	settings.Pan99BaseURL = "https://cloud.example.com"
+	settings.Pan99Enabled = false
+	if err := st.SaveSettings(settings); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.UpsertPlugin(model.PluginConfig{ID: "pansou_public", Name: "x", Kind: "external_api", Enabled: false, Priority: 70, Level: 5, BaseURL: "https://cloud.example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	m := New(st, Options{Fixed: true, Now: func() time.Time { return *&now }, Fetch: fetch})
+	m.Start()
+	m.Sync(context.Background(), true)
+	if calls != 0 {
+		t.Fatalf("fixed manager must not call network fetch, calls=%d", calls)
+	}
+	stt := m.Status()
+	if stt.Source != "default" || stt.SourceCount != 14 || stt.EnabledCount != 10 || stt.Error != "" {
+		t.Fatalf("unexpected fixed status: %+v", stt)
+	}
+	settings, _ = st.GetSettings()
+	if settings.Pan99Level != 1 || !settings.Pan99Enabled || settings.Pan99BaseURL != "https://api.99pan.cn" {
+		t.Fatalf("fixed edition must reset 99pan to embedded defaults: %+v", settings)
+	}
+	plugins, _ := st.ListPlugins()
+	for _, p := range plugins {
+		if p.BaseURL == "https://cloud.example.com" || p.Level != 2 && p.ID != "99pan" {
+			t.Fatalf("fixed edition must reset plugin %s to embedded defaults: %+v", p.ID, p)
+		}
+	}
+	if _, err := m.UpdateSources([]SourceUpdate{{ID: "99pan", Level: &level}}); err == nil {
+		t.Fatal("fixed edition must reject source modification")
+	}
+}

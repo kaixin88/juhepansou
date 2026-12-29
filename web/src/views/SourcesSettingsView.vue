@@ -17,7 +17,7 @@ import {
   RotateCcw,
   Copy,
 } from 'lucide-vue-next'
-import { apiFetch, AuthRequiredError, clearDesktopToken, isDesktop, setDesktopToken, copyText, openExternalURL } from '../api'
+import { apiFetch, AuthRequiredError, clearDesktopToken, isDesktop, isFixedEdition, setDesktopToken, copyText, openExternalURL } from '../api'
 import type { AppSettings, CatalogStatus, SourceConfigItem, UpdateApplyResult, UpdateStatus } from '../types'
 
 const { passwordForced = false } = defineProps<{
@@ -43,6 +43,7 @@ function showToast(msg: string, isErr = false) {
 
 const settings = ref<AppSettings | null>(null)
 const desktopMode = isDesktop()
+const fixedEdition = isFixedEdition()
 const savingSettings = ref(false)
 const newPassword = ref('')
 const confirmPassword = ref('')
@@ -343,8 +344,10 @@ function submitSetPassword() {
 
 onMounted(() => {
   void loadSettings()
-  void loadSourcesConfig()
-  void loadUpdateStatus()
+  if (!fixedEdition) {
+    void loadSourcesConfig()
+    void loadUpdateStatus()
+  }
 })
 </script>
 
@@ -366,7 +369,7 @@ onMounted(() => {
       </div>
     </section>
 
-    <section v-if="settings" class="glass-card rounded-2xl p-3.5 sm:p-4 space-y-3">
+    <section v-if="settings && !fixedEdition" class="glass-card rounded-2xl p-3.5 sm:p-4 space-y-3">
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div class="flex items-start gap-3">
           <div class="h-10 w-10 rounded-2xl flex items-center justify-center shrink-0 bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
@@ -658,7 +661,7 @@ onMounted(() => {
       </form>
     </section>
 
-    <section v-if="settings && updateInfo" class="glass-card rounded-2xl p-3.5 sm:p-4 space-y-3">
+    <section v-if="settings && updateInfo && !fixedEdition" class="glass-card rounded-2xl p-3.5 sm:p-4 space-y-3">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="flex items-start gap-3">
           <div class="h-10 w-10 rounded-2xl flex items-center justify-center shrink-0 bg-cyan-500/15 text-cyan-600 dark:text-cyan-300">

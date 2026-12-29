@@ -499,3 +499,27 @@ func TestDesktopSessionHeaderOnlyWhenEnabled(t *testing.T) {
 		t.Fatalf("network server must ignore desktop header token, got %d", rr.Code)
 	}
 }
+
+func TestFixedEditionDisablesUpdateAndCloudCatalogEndpoints(t *testing.T) {
+	s, _ := newAuthTestServer(t)
+	s.SetFixedEdition(true)
+	h := s.Handler()
+	for _, path := range []string{
+		"/api/console/update",
+		"/api/console/update/check",
+		"/api/console/update/apply",
+		"/api/console/sources-config",
+		"/api/console/sources-config/sync",
+	} {
+		rr := httptest.NewRecorder()
+		h.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8520"+path, nil))
+		if rr.Code != http.StatusNotFound {
+			t.Fatalf("fixed edition %s must return 404, got %d body=%s", path, rr.Code, rr.Body.String())
+		}
+	}
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8520/api/auth/status", nil))
+	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), `"fixed":true`) {
+		t.Fatalf("auth status should report fixed edition: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+}

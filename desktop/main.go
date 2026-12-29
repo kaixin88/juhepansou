@@ -43,6 +43,22 @@ import (
 // desktop/build/windows/info.json and release tags via internal/version.
 var appVersion = version.Version
 
+// appEdition reports "fixed" for the offline fixed build and "standard"
+// otherwise. Both editions share the same version number.
+func appEdition() string {
+	if fixedEdition {
+		return "fixed"
+	}
+	return "standard"
+}
+
+func windowTitle() string {
+	if fixedEdition {
+		return "聚合网盘搜索 v" + appVersion + " fixed"
+	}
+	return "聚合网盘搜索"
+}
+
 // defaultDesktopPort is a stable loopback port so an AI assistant's MCP
 // configuration survives app restarts. If it is already occupied on this
 // machine the app falls back to an ephemeral loopback port.
@@ -52,6 +68,7 @@ type desktopInfo struct {
 	APIBase string `json:"apiBase"`
 	Version string `json:"version"`
 	DataDir string `json:"dataDir"`
+	Edition string `json:"edition,omitempty"`
 }
 
 type DesktopApp struct {
@@ -100,7 +117,7 @@ func (a *DesktopApp) initialize() error {
 	log.SetOutput(logFile)
 	log.Printf("[聚合网盘搜索] 桌面版 %s 启动中... 数据目录=%s", appVersion, dataDir)
 
-	core, err := appcore.Open(cfg, appcore.Options{DesktopAuth: true, Edition: runtime.GOOS})
+	core, err := appcore.Open(cfg, appcore.Options{DesktopAuth: true, Edition: runtime.GOOS, FixedEdition: fixedEdition})
 	if err != nil {
 		return err
 	}
@@ -270,7 +287,7 @@ func (a *DesktopApp) assetHandler() http.Handler {
 				http.Error(w, "首页资源不可用", http.StatusInternalServerError)
 				return
 			}
-			infoJSON, _ := json.Marshal(desktopInfo{APIBase: base, Version: appVersion, DataDir: dataDir})
+			infoJSON, _ := json.Marshal(desktopInfo{APIBase: base, Version: appVersion, DataDir: dataDir, Edition: appEdition()})
 			bootstrap := "<script>window.__JUHE_DESKTOP__=" + string(infoJSON) + ";</script>"
 			html := strings.Replace(string(raw), "</head>", bootstrap+"</head>", 1)
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -327,8 +344,15 @@ func main() {
 		log.Printf("[聚合网盘搜索] 桌面端启动失败: %v", err)
 	}
 
+	about := &mac.AboutInfo{
+		Title:   windowTitle(),
+		Message: "多平台聚合网盘搜索桌面版\n版本 " + appVersion + "\nMIT License · kaixin88",
+	}
+	if fixedEdition {
+		about.Message = "聚合网盘搜索 v" + appVersion + " fixed\nMIT License · kaixin88"
+	}
 	err := wails.Run(&options.App{
-		Title:     "聚合网盘搜索",
+		Title:     windowTitle(),
 		Width:     1360,
 		Height:    860,
 		MinWidth:  1080,
@@ -363,10 +387,7 @@ func main() {
 		Mac: &mac.Options{
 			TitleBar:   mac.TitleBarDefault(),
 			Appearance: mac.DefaultAppearance,
-			About: &mac.AboutInfo{
-				Title:   "聚合网盘搜索",
-				Message: "多平台聚合网盘搜索桌面版\n版本 " + appVersion + "\nMIT License · kaixin88",
-			},
+			About:      about,
 		},
 		SingleInstanceLock: &options.SingleInstanceLock{
 			UniqueId: "cn.kaixin88.juhepansou.desktop",

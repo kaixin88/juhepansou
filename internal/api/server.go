@@ -62,6 +62,9 @@ type Server struct {
 	// requireAdminPassword is true only for the fnOS edition, where the console
 	// must always be protected by an admin password (fail closed).
 	requireAdminPassword bool
+	// fixedEdition hides online catalog/update capabilities; fixed builds have
+	// no cloud source sync and no in-app updater.
+	fixedEdition bool
 }
 
 // SetRequireAdminPassword switches the console to the fnOS fail-closed policy.
@@ -75,6 +78,10 @@ func (s *Server) SetCatalogManager(m *appcatalog.Manager) { s.catalogMgr = m }
 
 // SetUpdateService wires the update checker/upgrader used by console routes.
 func (s *Server) SetUpdateService(u *updater.Service) { s.updaterSvc = u }
+
+// SetFixedEdition marks this server as the offline fixed variant. Cloud
+// catalog and updater endpoints are not available in that edition.
+func (s *Server) SetFixedEdition(fixed bool) { s.fixedEdition = fixed }
 
 // ConsolePasswordEnabled reports whether the console currently requires a
 // password login (either a configured password or the fnOS forced policy).
@@ -478,6 +485,7 @@ func (s *Server) handleAuthStatus(w http.ResponseWriter, r *http.Request) {
 		"password_forced":        s.requireAdminPassword,
 		"ai_enabled":             settings.AIEnabled,
 		"desktop":                s.desktopAuth,
+		"fixed":                  s.fixedEdition,
 	})
 }
 

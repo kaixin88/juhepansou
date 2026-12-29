@@ -90,6 +90,8 @@
 
 所有安装包都在 [Releases](https://github.com/kaixin88/juhepansou/releases) 页面下载。
 
+> **fixed 版本**：如果希望使用不带在线更新、不拉取云端搜索源的特殊版本，可在 Releases 下载 **fixed** 版（如 [v1.2.0 fixed](https://github.com/kaixin88/juhepansou/releases/tag/fixed-v1.2.0)）。fixed 版与标准版版本号同步（`v1.2.0` / `v1.2.0 fixed`），Windows 同样提供 64 位与 32 位，程序窗口标题显示 `聚合网盘搜索 v1.2.0 fixed`，不检测更新、不联网拉取搜索源，搜索源固定为内置的 10 个公开源。
+
 **Windows 使用说明**
 
 1. 先确认系统位数：64 位 Windows 用 `juhepansou.exe`，32 位 Windows 用 `juhepansou-386.exe`；解压后双击即可打开，不需要安装运行库、不需要管理员权限；
@@ -321,11 +323,12 @@ curl -N -H "X-API-Key: ag_xxx" -H "Accept: text/event-stream" \
 
 ### 各端更新方式
 
-除飞牛 FPK（由飞牛应用中心统一更新，应用内不提供升级）外，各端每天首次打开自动检测 GitHub Releases，也可在「**设置 → 版本更新**」手动检查并升级。检测和下载都会在直连与多个 GitHub 镜像节点之间测速，优先选择最快可用节点，并校验文件大小与 SHA256。
+除飞牛 FPK（由飞牛应用中心统一更新，应用内不提供升级）外，各端每天首次打开自动检测 GitHub Releases，也可在「**设置 → 版本更新**」手动检查并升级。检测和下载都会在直连与多个 GitHub 镜像节点之间测速，优先选择最快可用节点，并校验文件大小与 SHA256。**fixed 版不包含任何在线更新与云端搜索源检测**，需要升级时手动下载新版 fixed 包即可。
 
 | 端 | 检测更新 | 一键升级 | 说明 |
 | --- | --- | --- | --- |
 | Windows 桌面版 | 支持 | 支持 | 自动下载新 exe，退出后由脚本替换并重新启动 |
+| Windows 桌面版 fixed | 不支持 | 不支持 | 无在线更新、无云端搜索源，升级时手动下载新版 fixed 包 |
 | macOS 桌面版 | 支持 | 支持 | 自动下载通用 zip，解压替换 `.app` 并重新打开 |
 | Linux 原生（install.sh） | 支持 | 支持 | 新版本写入数据目录 `bin/`，systemd 重启后自动使用新程序 |
 | Docker / NAS（威联通、绿联、群晖等） | 支持 | 支持（v1.2.0+ 镜像） | 新程序暂存在持久卷 `/app/data/bin`，容器重启后优先使用；旧镜像先 `docker compose pull && docker compose up -d` 一次即可 |

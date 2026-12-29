@@ -1,0 +1,164 @@
+param(
+    [switch]$SkipWeb,
+    [switch]$SkipTests
+)
+
+$ErrorActionPreference = 'Stop'
+$Root = Split-Path -Parent $PSScriptRoot
+Set-Location $Root
+
+$versionFile = Join-Path $Root 'internal\version\version.go'
+$versionMatch = Select-String -Path $versionFile -Pattern 'const\s+Version\s*=\s*"([^"]+)"'
+if (-not $versionMatch) { throw "无法从 $versionFile 读取版本号" }
+$Version = $versionMatch.Matches[0].Groups[1].Value
+$WindowsVersion = "$Version.0"
+
+$wailsCmd = Get-Command wails -ErrorAction SilentlyContinue
+if (-not $wailsCmd) {
+    $goPath = (& go env GOPATH 2>$null | Select-Object -First 1)
+    if ($goPath) {
+        $candidate = Join-Path $goPath 'bin\wails.exe'
+        if (Test-Path $candidate) { $wailsCmd = Get-Command $candidate }
+    }
+}
+if (-not $wailsCmd) { throw '找不到 wails 命令，请先安装 Wails CLI v2.17.6' }
+$Wails = $wailsCmd.Source
+
+function Write-Utf8NoBom([string]$Path, [string]$Content) {
+    [IO.File]::WriteAllText($Path, $Content, (New-Object Text.UTF8Encoding($false)))
+}
+
+function Set-StandardMetadata([string]$Dir, [string]$Ver, [string]$WinVer) {
+    $wailsPath = Join-Path $Dir 'desktop\wails.json'
+    $w = [IO.File]::ReadAllText($wailsPath)
+    $w = [regex]::Replace($w, '"productName":\s*"[^"]*"', '"productName": "聚合网盘搜索"')
+    $w = [regex]::Replace($w, '"productVersion":\s*"[^"]*"', '"productVersion": "' + $Ver + '"')
+    $w = [regex]::Replace($w, '"comments":\s*"[^"]*"', '"comments": "多平台聚合网盘搜索桌面版"')
+    Write-Utf8NoBom $wailsPath $w
+
+    $infoPath = Join-Path $Dir 'desktop\build\windows\info.json'
+    $i = [IO.File]::ReadAllText($infoPath)
+    $i = [regex]::Replace($i, '"file_version":\s*"[^"]*"', '"file_version": "' + $WinVer + '"')
+    $i = [regex]::Replace($i, '"product_version":\s*"[^"]*"', '"product_version": "' + $WinVer + '"')
+    $i = [regex]::Replace($i, '"FileDescription":\s*"[^"]*"', '"FileDescription": "聚合网盘搜索"')
+    $i = [regex]::Replace($i, '"FileVersion":\s*"[^"]*"', '"FileVersion": "' + $WinVer + '"')
+    $i = [regex]::Replace($i, '"ProductName":\s*"[^"]*"', '"ProductName": "聚合网盘搜索"')
+    $i = [regex]::Replace($i, '"ProductVersion":\s*"[^"]*"', '"ProductVersion": "' + $Ver + '"')
+    $i = [regex]::Replace($i, '"Comments":\s*"[^"]*"', '"Comments": "多平台聚合网盘搜索桌面版"')
+    Write-Utf8NoBom $infoPath $i
+}
+
+function Set-FixedMetadata([string]$Dir, [string]$Ver, [string]$WinVer) {
+    $wailsPath = Join-Path $Dir 'desktop\wails.json'
+    $w = [IO.File]::ReadAllText($wailsPath)
+    $w = [regex]::Replace($w, '"productName":\s*"[^"]*"', '"productName": "聚合网盘搜索 fixed"')
+    $w = [regex]::Replace($w, '"comments":\s*"[^"]*"', '"comments": "聚合网盘搜索 v' + $Ver + ' fixed"')
+    Write-Utf8NoBom $wailsPath $w
+
+    $infoPath = Join-Path $Dir 'desktop\build\windows\info.json'
+    $i = [IO.File]::ReadAllText($infoPath)
+    $i = [regex]::Replace($i, '"FileDescription":\s*"[^"]*"', '"FileDescription": "聚合网盘搜索 v' + $Ver + ' fixed"')
+    $i = [regex]::Replace($i, '"ProductName":\s*"[^"]*"', '"ProductName": "聚合网盘搜索 fixed"')
+    $i = [regex]::Replace($i, '"Comments":\s*"[^"]*"', '"Comments": "聚合网盘搜索 v' + $Ver + ' fixed"')
+    Write-Utf8NoBom $infoPath $i
+}
+
+function New-DesktopZip([string]$SourceDir, [string]$DestinationZip) {
+    if (Test-Path $DestinationZip) { Remove-Item $DestinationZip -Force }
+    Compress-Archive -Path $SourceDir -DestinationPath $DestinationZip -CompressionLevel Optimal
+}
+
+$dist = Join-Path $Root 'dist'
+$stageRoot = Join-Path $dist '_stage'
+New-Item -ItemType Directory -Force -Path $dist | Out-Null
+Set-StandardMetadata $Root $Version $WindowsVersion
+$standardWails = [IO.File]::ReadAllText((Join-Path $Root 'desktop\wails.json'))
+$standardInfo = [IO.File]::ReadAllText((Join-Path $Root 'desktop\build\windows\info.json'))
+
+try {
+    if (-not $SkipWeb) {
+        Push-Location (Join-Path $Root 'web')
+        try {
+            & npm run build
+            if ($LASTEXITCODE -ne 0) { throw '前端构建失败' }
+        } finally { Pop-Location }
+    }
+    if (-not $SkipTests) {
+        & go test ./...
+        if ($LASTEXITCODE -ne 0) { throw 'Go 测试失败' }
+    }
+
+    $desktopDir = Join-Path $Root 'desktop'
+    $builtExe = Join-Path $desktopDir 'build\bin\juhepansou.exe'
+
+    Write-Host "==> 构建标准版 Windows 64 位 v$Version"
+    Push-Location $desktopDir
+    try {
+        & $Wails build -s -skipbindings -nosyncgomod -clean -platform windows/amd64
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path $builtExe)) { throw '标准版 64 位构建失败' }
+    } finally { Pop-Location }
+    Copy-Item $builtExe (Join-Path $dist 'juhepansou.exe') -Force
+    $stdStage = Join-Path $stageRoot 'std-64'
+    New-Item -ItemType Directory -Force -Path $stdStage | Out-Null
+    Copy-Item (Join-Path $dist 'juhepansou.exe') (Join-Path $stdStage 'juhepansou.exe') -Force
+    New-DesktopZip (Join-Path $stdStage 'juhepansou.exe') (Join-Path $dist 'juhepansou-desktop-windows-amd64.zip')
+
+    Write-Host "==> 构建标准版 Windows 32 位 v$Version"
+    Push-Location $desktopDir
+    try {
+        & $Wails build -s -skipbindings -nosyncgomod -clean -platform windows/386
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path $builtExe)) { throw '标准版 32 位构建失败' }
+    } finally { Pop-Location }
+    Copy-Item $builtExe (Join-Path $dist 'juhepansou-386.exe') -Force
+    $stdStage32 = Join-Path $stageRoot 'std-32'
+    New-Item -ItemType Directory -Force -Path $stdStage32 | Out-Null
+    Copy-Item (Join-Path $dist 'juhepansou-386.exe') (Join-Path $stdStage32 'juhepansou-386.exe') -Force
+    New-DesktopZip (Join-Path $stdStage32 'juhepansou-386.exe') (Join-Path $dist 'juhepansou-desktop-windows-386.zip')
+
+    foreach ($arch in @(
+            @{ Name = '64bit'; WailsArch = 'amd64' },
+            @{ Name = '32bit'; WailsArch = '386' }
+        )) {
+        Write-Host "==> 构建 fixed 版 Windows $($arch.Name) v$Version"
+        Set-FixedMetadata $Root $Version $WindowsVersion
+        Push-Location $desktopDir
+        try {
+            & $Wails build -s -skipbindings -nosyncgomod -clean -tags fixed -platform "windows/$($arch.WailsArch)"
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path $builtExe)) { throw "fixed 版 $($arch.Name) 构建失败" }
+        } finally { Pop-Location }
+
+        $baseName = "juhepansou-v$Version-fixed-windows-$($arch.Name)"
+        $exeOut = Join-Path $dist ($baseName + '.exe')
+        Copy-Item $builtExe $exeOut -Force
+        $pkgDir = Join-Path $stageRoot $baseName
+        New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
+        Copy-Item $exeOut (Join-Path $pkgDir ($baseName + '.exe')) -Force
+        $readme = @"
+聚合网盘搜索 v$Version fixed（Windows）
+
+版本说明：
+- 版本号：$Version fixed（与 $Version 标准版同版本号）
+- 不包含应用内在线更新
+- 不拉取云端搜索源，搜索源固定为安装包内置的 10 个公开源
+- 适合希望使用固定搜索源、不自动检查更新的用户
+
+使用方法：
+1. 64 位 Windows 请运行 juhepansou-v$Version-fixed-windows-64bit.exe
+2. 32 位 Windows 请运行 juhepansou-v$Version-fixed-windows-32bit.exe
+3. 免安装，双击即可使用；首次运行如遇 SmartScreen 提示，点击“更多信息 → 仍要运行”
+4. 数据保存在 %APPDATA%\JuhePanSearch
+"@
+        Write-Utf8NoBom (Join-Path $pkgDir '使用说明.txt') $readme
+        New-DesktopZip $pkgDir (Join-Path $dist ($baseName + '.zip'))
+    }
+} finally {
+    Write-Utf8NoBom (Join-Path $Root 'desktop\wails.json') $standardWails
+    Write-Utf8NoBom (Join-Path $Root 'desktop\build\windows\info.json') $standardInfo
+    if (Test-Path $stageRoot) { Remove-Item $stageRoot -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+Write-Host "==> v$Version Windows 构建完成："
+Get-ChildItem $dist -File | Where-Object { $_.Name -match 'juhepansou.*(\.exe|\.zip)$' } | Sort-Object Name | ForEach-Object {
+    $hash = (Get-FileHash -Algorithm SHA256 -Path $_.FullName).Hash.ToLower()
+    "{0}  {1}  {2}" -f $_.Name, $_.Length, $hash
+}
