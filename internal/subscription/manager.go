@@ -7,11 +7,11 @@ import (
 	"sync"
 	"time"
 
-	"juhe-pan-search/internal/aggregator"
-	"juhe-pan-search/internal/model"
-	"juhe-pan-search/internal/netutil"
-	"juhe-pan-search/internal/store"
-	"juhe-pan-search/internal/verifier"
+	"github.com/kaixin88/qidianpansou/internal/aggregator"
+	"github.com/kaixin88/qidianpansou/internal/model"
+	"github.com/kaixin88/qidianpansou/internal/netutil"
+	"github.com/kaixin88/qidianpansou/internal/store"
+	"github.com/kaixin88/qidianpansou/internal/verifier"
 )
 
 // linkPatrolInterval is how often a saved share link is re-checked in the

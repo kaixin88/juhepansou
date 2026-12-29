@@ -4,8 +4,8 @@ import (
 	"regexp"
 	"strings"
 
-	"juhe-pan-search/internal/model"
-	"juhe-pan-search/internal/netutil"
+	"github.com/kaixin88/qidianpansou/internal/model"
+	"github.com/kaixin88/qidianpansou/internal/netutil"
 )
 
 var (

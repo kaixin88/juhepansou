@@ -15,9 +15,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"juhe-pan-search/internal/model"
-	"juhe-pan-search/internal/netutil"
-	"juhe-pan-search/internal/store"
+	"github.com/kaixin88/qidianpansou/internal/model"
+	"github.com/kaixin88/qidianpansou/internal/netutil"
+	"github.com/kaixin88/qidianpansou/internal/store"
 )
 
 const (

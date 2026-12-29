@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 聚合网盘搜索（juhe-pan-search）一键安装脚本
+# 起点聚合网盘搜索（qidianpansou）一键安装脚本
 #
 # 用法：
 #   sudo bash install.sh            # Linux 原生安装（systemd 服务，默认端口 8080）
@@ -8,22 +8,22 @@
 #
 # 可选环境变量：
 #   PORT=8520  自定义访问端口
-#   VERSION=1.2.0  指定版本（默认 latest）
-#   DATA_DIR=/path  原生安装的数据目录（默认 /var/lib/juhe-pan-search）
-#   INSTALL_DIR=/path  原生程序目录（默认 /opt/juhe-pan-search）
+#   VERSION=1.3.0  指定版本（默认 latest）
+#   DATA_DIR=/path  原生安装的数据目录（默认 /var/lib/qidianpansou）
+#   INSTALL_DIR=/path  原生程序目录（默认 /opt/qidianpansou）
 
 set -euo pipefail
 
-REPO="kaixin88/juhepansou"
-APP_NAME="juhe-pan-search"
-INSTALL_DIR="${INSTALL_DIR:-/opt/juhe-pan-search}"
-DATA_DIR="${DATA_DIR:-/var/lib/juhe-pan-search}"
-COMPOSE_DIR="${COMPOSE_DIR:-/opt/juhe-pan-search}"
+REPO="kaixin88/qidianpansou"
+APP_NAME="qidianpansou"
+INSTALL_DIR="${INSTALL_DIR:-/opt/qidianpansou}"
+DATA_DIR="${DATA_DIR:-/var/lib/qidianpansou}"
+COMPOSE_DIR="${COMPOSE_DIR:-/opt/qidianpansou}"
 PORT="${PORT:-8080}"
 HOST="${HOST:-0.0.0.0}"
 TZ="${TZ:-Asia/Shanghai}"
-SERVICE_NAME="${SERVICE_NAME:-juhe-pan-search}"
-SERVICE_USER="${SERVICE_USER:-juhe-pan-search}"
+SERVICE_NAME="${SERVICE_NAME:-qidianpansou}"
+SERVICE_USER="${SERVICE_USER:-qidianpansou}"
 MODE="${1:-native}"
 GITHUB_PROXIES=(
   "https://gh-proxy.com/"
@@ -136,7 +136,7 @@ install_native() {
   # previously staged in-app update is superseded.
   rm -f "${DATA_DIR}/bin/${APP_NAME}" "${DATA_DIR}/bin/VERSION"
 
-  # Wrapper lets future in-app upgrades stage <DataDir>/bin/juhe-pan-search and
+  # Wrapper lets future in-app upgrades stage <DataDir>/bin/qidianpansou and
   # take effect simply by restarting the systemd service.
   cat > "${INSTALL_DIR}/run.sh" <<EOF
 #!/bin/sh
@@ -163,7 +163,7 @@ EOF
   log "写入 systemd 服务：/etc/systemd/system/${SERVICE_NAME}.service"
   cat > "/etc/systemd/system/${SERVICE_NAME}.service" <<EOF
 [Unit]
-Description=Juhe Pan Search - 多网盘聚合搜索
+Description=Qidian PanSearch - 起点聚合网盘搜索
 After=network-online.target
 Wants=network-online.target
 
@@ -176,10 +176,10 @@ Environment="HOST=${HOST}"
 Environment="PORT=${PORT}"
 Environment="TZ=${TZ}"
 Environment="DATA_DIR=${DATA_DIR}"
-Environment="DB_PATH=${DATA_DIR}/juhe.db"
+Environment="DB_PATH=${DATA_DIR}/qidian.db"
 Environment="CACHE_DIR=${DATA_DIR}/cache"
-Environment="JUHE_EDITION=linux"
-Environment="JUHE_STAGED_UPDATE=1"
+Environment="QIDIAN_EDITION=linux"
+Environment="QIDIAN_STAGED_UPDATE=1"
 ExecStart=${INSTALL_DIR}/run.sh
 Restart=always
 RestartSec=3
@@ -284,7 +284,7 @@ EOF
 访问地址：http://${ip}:${PORT}/
 管理密码：默认免密，可在页面「设置 → 管理密码」中自行启用或关闭
 查看运行日志：cd ${COMPOSE_DIR} && ${compose_cmd[*]} logs -f
-检查与升级：打开 Web 页面「设置 → 版本更新」可一键检测并升级（v1.2.0+ 容器）
+检查与升级：打开 Web 页面「设置 → 版本更新」可一键检测并升级（v1.3.0+ 容器）
 手动更新镜像：cd ${COMPOSE_DIR} && ${compose_cmd[*]} pull && ${compose_cmd[*]} up -d
 EOF
 }
@@ -309,7 +309,7 @@ case "$MODE" in
   uninstall) uninstall_native "$@" ;;
   -h|--help|help)
     cat <<EOF
-聚合网盘搜索一键安装脚本
+起点聚合网盘搜索一键安装脚本
 
 用法：
   sudo bash install.sh             Linux 原生安装（systemd，默认端口 8080）
@@ -318,9 +318,9 @@ case "$MODE" in
 
 环境变量：
   PORT=8520        自定义端口
-  VERSION=1.2.0    指定版本号（默认 latest）
-  DATA_DIR=...     原生安装数据目录（默认 /var/lib/juhe-pan-search）
-  INSTALL_DIR=...  原生安装程序目录（默认 /opt/juhe-pan-search）
+  VERSION=1.3.0    指定版本号（默认 latest）
+  DATA_DIR=...     原生安装数据目录（默认 /var/lib/qidianpansou）
+  INSTALL_DIR=...  原生安装程序目录（默认 /opt/qidianpansou）
 EOF
     ;;
   *) die "未知参数：$MODE。使用 --help 查看用法。" ;;

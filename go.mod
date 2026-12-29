@@ -1,4 +1,4 @@
-module juhe-pan-search
+module github.com/kaixin88/qidianpansou
 
 go 1.26.0
 

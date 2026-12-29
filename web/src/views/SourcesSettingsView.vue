@@ -608,7 +608,7 @@ onMounted(() => {
               飞牛 FPK 版默认强制启用管理密码且不可关闭。首次安装的初始密码见应用数据目录 initial_password.txt 或应用日志；修改密码后该文件会自动删除。
             </p>
             <p v-else-if="settings.admin_password_enabled" class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
-              密码仅保存在本机数据库中（哈希存储）。如遗忘，可删除数据目录 juhe.db 中 settings 表的 admin_password_hash 记录后重启恢复免密。
+              密码仅保存在本机数据库中（哈希存储）。如遗忘，可删除数据目录 qidian.db 中 settings 表的 admin_password_hash 记录后重启恢复免密。
             </p>
           </div>
         </div>

@@ -12,8 +12,8 @@ import (
 	"time"
 	"unicode"
 
-	"juhe-pan-search/internal/model"
-	"juhe-pan-search/internal/netutil"
+	"github.com/kaixin88/qidianpansou/internal/model"
+	"github.com/kaixin88/qidianpansou/internal/netutil"
 )
 
 // --- Public PanSou-style JSON plugins (no auth, public endpoints) ---

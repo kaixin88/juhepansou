@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"juhe-pan-search/internal/model"
+	"github.com/kaixin88/qidianpansou/internal/model"
 )
 
 func TestMagnetLinksFilteredFromSearchResults(t *testing.T) {

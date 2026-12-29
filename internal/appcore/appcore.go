@@ -13,17 +13,17 @@ import (
 
 	"github.com/robfig/cron/v3"
 
-	"juhe-pan-search/internal/aggregator"
-	"juhe-pan-search/internal/api"
-	"juhe-pan-search/internal/appcatalog"
-	"juhe-pan-search/internal/config"
-	"juhe-pan-search/internal/source/pan99"
-	"juhe-pan-search/internal/source/pansou"
-	"juhe-pan-search/internal/store"
-	"juhe-pan-search/internal/subscription"
-	"juhe-pan-search/internal/updater"
-	"juhe-pan-search/internal/verifier"
-	"juhe-pan-search/internal/version"
+	"github.com/kaixin88/qidianpansou/internal/aggregator"
+	"github.com/kaixin88/qidianpansou/internal/api"
+	"github.com/kaixin88/qidianpansou/internal/appcatalog"
+	"github.com/kaixin88/qidianpansou/internal/config"
+	"github.com/kaixin88/qidianpansou/internal/source/pan99"
+	"github.com/kaixin88/qidianpansou/internal/source/pansou"
+	"github.com/kaixin88/qidianpansou/internal/store"
+	"github.com/kaixin88/qidianpansou/internal/subscription"
+	"github.com/kaixin88/qidianpansou/internal/updater"
+	"github.com/kaixin88/qidianpansou/internal/verifier"
+	"github.com/kaixin88/qidianpansou/internal/version"
 )
 
 // Options controls optional runtime behaviour shared by both entry points.
@@ -39,7 +39,7 @@ type Options struct {
 	// Edition identifies the runtime packaging for the updater: windows, macos,
 	// linux or docker. Empty falls back to runtime.GOOS.
 	Edition string
-	// StagedUpdate means the launcher prefers <DataDir>/bin/juhe-pan-search
+	// StagedUpdate means the launcher prefers <DataDir>/bin/qidianpansou
 	// (Docker entrypoint and updated systemd wrapper set this).
 	StagedUpdate bool
 	// DisableUpdater turns off update checks entirely (fnOS uses the app center).
@@ -99,10 +99,10 @@ func Open(cfg config.Config, opts Options) (*App, error) {
 			return nil, fmt.Errorf("初始化管理密码失败: %w", err)
 		}
 		if pwdCreated {
-			log.Printf("[聚合网盘搜索] 已启用控制台管理密码保护（飞牛端默认），初始管理密码: %s（已写入 %s）；首次登录后请在「系统设置」中修改，修改成功后该文件会自动删除",
+			log.Printf("[起点聚合网盘搜索] 已启用控制台管理密码保护（飞牛端默认），初始管理密码: %s（已写入 %s）；首次登录后请在「系统设置」中修改，修改成功后该文件会自动删除",
 				initialPwd, filepath.Join(cfg.DataDir, store.InitialPasswordFile))
 		} else {
-			log.Printf("[聚合网盘搜索] 控制台管理密码保护已启用（飞牛端默认）")
+			log.Printf("[起点聚合网盘搜索] 控制台管理密码保护已启用（飞牛端默认）")
 		}
 	} else if st.HasAdminPassword() {
 		initFile := filepath.Join(cfg.DataDir, store.InitialPasswordFile)
@@ -111,13 +111,13 @@ func Open(cfg config.Config, opts Options) (*App, error) {
 				return nil, fmt.Errorf("清理旧版初始管理密码失败: %w", err)
 			}
 			store.ClearInitialPasswordFile(cfg.DataDir)
-			log.Printf("[聚合网盘搜索] 当前平台默认无需管理密码，已移除旧版自动生成的初始密码")
+			log.Printf("[起点聚合网盘搜索] 当前平台默认无需管理密码，已移除旧版自动生成的初始密码")
 		} else {
-			log.Printf("[聚合网盘搜索] 控制台已启用自定义管理密码")
+			log.Printf("[起点聚合网盘搜索] 控制台已启用自定义管理密码")
 		}
 	} else {
 		store.ClearInitialPasswordFile(cfg.DataDir)
-		log.Printf("[聚合网盘搜索] 当前平台默认无需管理密码，控制台可直接访问")
+		log.Printf("[起点聚合网盘搜索] 当前平台默认无需管理密码，控制台可直接访问")
 	}
 
 	defaultKey, err := st.EnsureDefaultAPIKey(cfg.APIKeyOverride)
@@ -201,7 +201,7 @@ func Open(cfg config.Config, opts Options) (*App, error) {
 	})
 	_, _ = scheduler.AddFunc("15 * * * *", func() {
 		if err := st.PruneExpiredCache(); err != nil {
-			log.Printf("[聚合网盘搜索] 清理过期缓存失败: %v", err)
+			log.Printf("[起点聚合网盘搜索] 清理过期缓存失败: %v", err)
 		}
 	})
 	scheduler.Start()
@@ -222,7 +222,7 @@ func Open(cfg config.Config, opts Options) (*App, error) {
 	// Sweep expired cache rows once at startup.
 	go func() {
 		if err := st.PruneExpiredCache(); err != nil {
-			log.Printf("[聚合网盘搜索] 清理过期缓存失败: %v", err)
+			log.Printf("[起点聚合网盘搜索] 清理过期缓存失败: %v", err)
 		}
 	}()
 
@@ -266,7 +266,7 @@ func (a *App) ReloadRuntime() {
 	}
 	settings, err := a.Store.GetSettings()
 	if err != nil {
-		log.Printf("[聚合网盘搜索] 重新加载设置失败: %v", err)
+		log.Printf("[起点聚合网盘搜索] 重新加载设置失败: %v", err)
 		return
 	}
 	proxyURL := settings.ProxyURL

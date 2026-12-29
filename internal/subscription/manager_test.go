@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"juhe-pan-search/internal/model"
-	"juhe-pan-search/internal/store"
-	"juhe-pan-search/internal/verifier"
+	"github.com/kaixin88/qidianpansou/internal/model"
+	"github.com/kaixin88/qidianpansou/internal/store"
+	"github.com/kaixin88/qidianpansou/internal/verifier"
 )
 
 func TestAddSameShareLinkUpdatesExistingBookmark(t *testing.T) {

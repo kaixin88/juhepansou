@@ -119,7 +119,7 @@ async function copy(value: string, label = '已复制') {
 const aiPrompt = computed(() => {
   const base = effectiveBaseUrl.value
   const key = fullKey.value
-  return `你现在连接了「聚合网盘搜索」的 MCP 服务（地址：${base}/mcp，请求头 X-API-Key: ${key}）。
+  return `你现在连接了「起点聚合网盘搜索」的 MCP 服务（地址：${base}/mcp，请求头 X-API-Key: ${key}）。
 
 请严格按以下方法调用，并对结果做检验优选：
 1. 搜索资源：调用 search_resources，参数 q 填资源关键词；platform 可选填写平台（如 quark/baidu/aliyun/uc/123/115/tianyi/xunlei/139/pikpak），only_valid 默认 true，page_size 按需填写（默认 10）。一次搜索会聚合多个来源并自动去重。
@@ -144,7 +144,7 @@ const clientSnippets = computed(() => {
     generic: JSON.stringify(
       {
         mcpServers: {
-          'juhe-pan-search': {
+          'qidianpansou': {
             type: 'streamableHttp',
             url: `${base}/mcp`,
             headers: {
@@ -157,7 +157,7 @@ const clientSnippets = computed(() => {
       2
     ),
     'claude-code': `# 方式一：命令行直接添加（推荐）
-claude mcp add --transport http juhe-pan-search "${base}/mcp" \\
+claude mcp add --transport http qidianpansou "${base}/mcp" \\
   --header "X-API-Key: ${key}"
 
 # 添加后在 Claude Code 里输入 /mcp 查看连接状态；
@@ -166,7 +166,7 @@ claude mcp add --transport http juhe-pan-search "${base}/mcp" \\
 ${JSON.stringify(
   {
     mcpServers: {
-      'juhe-pan-search': {
+      'qidianpansou': {
         type: 'http',
         url: `${base}/mcp`,
         headers: {
@@ -181,7 +181,7 @@ ${JSON.stringify(
     'mcp-remote': JSON.stringify(
       {
         mcpServers: {
-          'juhe-pan-search': {
+          'qidianpansou': {
             command: 'npx',
             args: [
               '-y',

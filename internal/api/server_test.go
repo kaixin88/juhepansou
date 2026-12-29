@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"juhe-pan-search/internal/config"
-	"juhe-pan-search/internal/store"
+	"github.com/kaixin88/qidianpansou/internal/config"
+	"github.com/kaixin88/qidianpansou/internal/store"
 )
 
 func TestSameOrigin(t *testing.T) {
@@ -363,7 +363,7 @@ func TestDesktopCORSIsRestrictedAndPasswordlessFlow(t *testing.T) {
 		t.Fatalf("desktop console should require session after enabling password, got %d", rr.Code)
 	}
 	authed := httptest.NewRequest("GET", "http://127.0.0.1:8520/api/console/api-keys", nil)
-	authed.Header.Set("X-Juhe-Desktop-Session", setResp.DesktopToken)
+	authed.Header.Set("X-Qidian-Desktop-Session", setResp.DesktopToken)
 	rr = httptest.NewRecorder()
 	h.ServeHTTP(rr, authed)
 	if rr.Code != http.StatusOK {
@@ -371,7 +371,7 @@ func TestDesktopCORSIsRestrictedAndPasswordlessFlow(t *testing.T) {
 	}
 	delReq := httptest.NewRequest("DELETE", "http://127.0.0.1:8520/api/console/admin-password", nil)
 	delReq.Header.Set("Origin", "wails://wails")
-	delReq.Header.Set("X-Juhe-Desktop-Session", setResp.DesktopToken)
+	delReq.Header.Set("X-Qidian-Desktop-Session", setResp.DesktopToken)
 	rr = httptest.NewRecorder()
 	h.ServeHTTP(rr, delReq)
 	if rr.Code != http.StatusOK || st.HasAdminPassword() {

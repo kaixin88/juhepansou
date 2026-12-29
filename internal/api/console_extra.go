@@ -3,7 +3,7 @@ package api
 import (
 	"net/http"
 
-	"juhe-pan-search/internal/appcatalog"
+	"github.com/kaixin88/qidianpansou/internal/appcatalog"
 )
 
 func (s *Server) handleSourcesConfig(w http.ResponseWriter, r *http.Request) {

@@ -1,6 +1,6 @@
 package api
 
-// BuildOpenAPISpec returns the OpenAPI 3.0 specification for 聚合网盘搜索.
+// BuildOpenAPISpec returns the OpenAPI 3.0 specification for 起点聚合网盘搜索.
 func BuildOpenAPISpec(serverURL string) map[string]any {
 	if serverURL == "" {
 		serverURL = "http://localhost:8080"
@@ -8,8 +8,8 @@ func BuildOpenAPISpec(serverURL string) map[string]any {
 	return map[string]any{
 		"openapi": "3.0.3",
 		"info": map[string]any{
-			"title":       "聚合网盘搜索 API",
-			"version":     "1.2.0",
+			"title":       "起点聚合网盘搜索 API",
+			"version":     "1.3.0",
 			"description": "零登录、零 Cookie 的多网盘聚合搜索服务，搜索结果经匿名检测后仅返回可访问链接，支持常用分享地址收藏与内容更新提醒。",
 		},
 		"servers": []map[string]any{

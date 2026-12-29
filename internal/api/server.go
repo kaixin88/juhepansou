@@ -14,29 +14,29 @@ import (
 	"sync"
 	"time"
 
-	"juhe-pan-search/internal/aggregator"
-	"juhe-pan-search/internal/appcatalog"
-	"juhe-pan-search/internal/config"
-	"juhe-pan-search/internal/model"
-	"juhe-pan-search/internal/netutil"
-	"juhe-pan-search/internal/source/pan99"
-	"juhe-pan-search/internal/source/pansou"
-	"juhe-pan-search/internal/store"
-	"juhe-pan-search/internal/subscription"
-	"juhe-pan-search/internal/updater"
-	"juhe-pan-search/internal/verifier"
-	"juhe-pan-search/internal/version"
-	"juhe-pan-search/internal/webui"
+	"github.com/kaixin88/qidianpansou/internal/aggregator"
+	"github.com/kaixin88/qidianpansou/internal/appcatalog"
+	"github.com/kaixin88/qidianpansou/internal/config"
+	"github.com/kaixin88/qidianpansou/internal/model"
+	"github.com/kaixin88/qidianpansou/internal/netutil"
+	"github.com/kaixin88/qidianpansou/internal/source/pan99"
+	"github.com/kaixin88/qidianpansou/internal/source/pansou"
+	"github.com/kaixin88/qidianpansou/internal/store"
+	"github.com/kaixin88/qidianpansou/internal/subscription"
+	"github.com/kaixin88/qidianpansou/internal/updater"
+	"github.com/kaixin88/qidianpansou/internal/verifier"
+	"github.com/kaixin88/qidianpansou/internal/version"
+	"github.com/kaixin88/qidianpansou/internal/webui"
 )
 
-const sessionCookieName = "juhe_admin_session"
+const sessionCookieName = "qidian_admin_session"
 
 // desktopSessionHeader carries the signed admin session token in the desktop
 // app. Desktop WebViews (especially macOS WKWebView custom schemes) do not
 // reliably persist cookies, so the desktop build exchanges the login response
 // token via this header. It is only honoured after EnableDesktopAuth is called
 // by the in-process desktop entry point and is never used by the network server.
-const desktopSessionHeader = "X-Juhe-Desktop-Session"
+const desktopSessionHeader = "X-Qidian-Desktop-Session"
 
 // Server serves REST API v1, SSE stream, OpenAPI, MCP, console endpoints, and embedded Web UI.
 type Server struct {
@@ -90,7 +90,7 @@ func (s *Server) ConsolePasswordEnabled() bool {
 }
 
 // EnableDesktopAuth switches console authentication to also accept the signed
-// session token in X-Juhe-Desktop-Session and allows cross-origin requests
+// session token in X-Qidian-Desktop-Session and allows cross-origin requests
 // from the desktop WebView. Must be called before serving requests.
 func (s *Server) EnableDesktopAuth() {
 	s.desktopAuth = true
@@ -451,8 +451,8 @@ func (s *Server) isAdminSessionValid(r *http.Request, hash string) bool {
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":      true,
-		"service": "juhe-pan-search",
-		"name":    "聚合网盘搜索",
+		"service": "qidianpansou",
+		"name":    "起点聚合网盘搜索",
 		"version": version.Version,
 		"time":    model.NowISO(),
 	})

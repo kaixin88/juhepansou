@@ -84,7 +84,7 @@ const stats = ref<StreamProgress>({
 const savedKeys = ref<Set<string>>(new Set())
 const verifyingKey = ref('')
 
-const HISTORY_KEY = 'juhe_recent_searches'
+const HISTORY_KEY = 'qidian_recent_searches'
 const recentQueries = ref<string[]>([])
 
 function loadRecentQueries() {

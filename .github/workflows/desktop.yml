@@ -23,12 +23,12 @@ jobs:
       matrix:
         include:
           - arch: amd64
-            exe: juhepansou.exe
-            zip: juhepansou-desktop-windows-amd64.zip
+            exe: qidianpansou.exe
+            zip: qidianpansou-desktop-windows-amd64.zip
             artifact: desktop-windows-amd64
           - arch: 386
-            exe: juhepansou-386.exe
-            zip: juhepansou-desktop-windows-386.zip
+            exe: qidianpansou-386.exe
+            zip: qidianpansou-desktop-windows-386.zip
             artifact: desktop-windows-386
     steps:
       - name: Checkout
@@ -64,7 +64,7 @@ jobs:
       - name: Package Windows portable zip
         shell: pwsh
         run: |
-          $src = 'desktop/build/bin/juhepansou.exe'
+          $src = 'desktop/build/bin/qidianpansou.exe'
           if (-not (Test-Path $src)) { throw "Windows build output not found: $src" }
           Copy-Item $src '${{ matrix.exe }}' -Force
           Compress-Archive -Path '${{ matrix.exe }}' -DestinationPath '${{ matrix.zip }}' -Force
@@ -114,33 +114,33 @@ jobs:
 
       - name: Verify bundle and ad-hoc sign
         run: |
-          APP="desktop/build/bin/juhepansou.app"
+          APP="desktop/build/bin/qidianpansou.app"
           test -d "$APP"
           plutil -lint "$APP/Contents/Info.plist"
           test -f "$APP/Contents/Resources/iconfile.icns"
-          test -x "$APP/Contents/MacOS/juhepansou"
-          echo "Architectures: $(lipo -archs "$APP/Contents/MacOS/juhepansou")"
-          lipo -archs "$APP/Contents/MacOS/juhepansou" | grep -q x86_64
-          lipo -archs "$APP/Contents/MacOS/juhepansou" | grep -q arm64
+          test -x "$APP/Contents/MacOS/qidianpansou"
+          echo "Architectures: $(lipo -archs "$APP/Contents/MacOS/qidianpansou")"
+          lipo -archs "$APP/Contents/MacOS/qidianpansou" | grep -q x86_64
+          lipo -archs "$APP/Contents/MacOS/qidianpansou" | grep -q arm64
           codesign --force --deep --sign - "$APP"
           codesign --verify --deep --strict --verbose=2 "$APP"
 
       - name: Package macOS zip and dmg
         run: |
-          APP="desktop/build/bin/juhepansou.app"
-          ditto -c -k --keepParent "$APP" "juhepansou-desktop-macos-universal.zip"
+          APP="desktop/build/bin/qidianpansou.app"
+          ditto -c -k --keepParent "$APP" "qidianpansou-desktop-macos-universal.zip"
           rm -rf dmg-stage
           mkdir -p dmg-stage
           cp -R "$APP" dmg-stage/
           ln -s /Applications dmg-stage/Applications
-          hdiutil create -volname "聚合网盘搜索" -srcfolder dmg-stage -ov -format UDZO "juhepansou-desktop-macos-universal.dmg"
-          ls -lh juhepansou-desktop-macos-universal.zip juhepansou-desktop-macos-universal.dmg
+          hdiutil create -volname "起点聚合网盘搜索" -srcfolder dmg-stage -ov -format UDZO "qidianpansou-desktop-macos-universal.dmg"
+          ls -lh qidianpansou-desktop-macos-universal.zip qidianpansou-desktop-macos-universal.dmg
 
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@v4
         with:
           name: desktop-macos-universal
           path: |
-            juhepansou-desktop-macos-universal.zip
-            juhepansou-desktop-macos-universal.dmg
+            qidianpansou-desktop-macos-universal.zip
+            qidianpansou-desktop-macos-universal.dmg
           if-no-files-found: error

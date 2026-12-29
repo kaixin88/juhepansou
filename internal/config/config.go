@@ -29,7 +29,7 @@ type Config struct {
 func Load() Config {
 	dataDir := getEnv("DATA_DIR", "./data")
 	cacheDir := getEnv("CACHE_DIR", filepath.Join(dataDir, "cache"))
-	dbPath := getEnv("DB_PATH", filepath.Join(dataDir, "juhe.db"))
+	dbPath := getEnv("DB_PATH", filepath.Join(dataDir, "qidian.db"))
 
 	return Config{
 		Host:                  getEnv("HOST", "0.0.0.0"),

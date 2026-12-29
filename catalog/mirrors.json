@@ -1,16 +1,16 @@
 {
   "schema": 1,
   "updated_at": "2026-12-30",
-  "raw_base_url": "https://raw.githubusercontent.com/kaixin88/juhepansou/main/",
-  "release_api_url": "https://api.github.com/repos/kaixin88/juhepansou/releases/latest",
+  "raw_base_url": "https://raw.githubusercontent.com/kaixin88/qidianpansou/main/",
+  "release_api_url": "https://api.github.com/repos/kaixin88/qidianpansou/releases/latest",
   "github_proxies": [
     "https://gh-proxy.com/",
     "https://gh-proxy.org/",
     "https://hk.gh-proxy.com/"
   ],
   "jsdelivr_bases": [
-    "https://cdn.jsdelivr.net/gh/kaixin88/juhepansou@main/",
-    "https://fastly.jsdelivr.net/gh/kaixin88/juhepansou@main/"
+    "https://cdn.jsdelivr.net/gh/kaixin88/qidianpansou@main/",
+    "https://fastly.jsdelivr.net/gh/kaixin88/qidianpansou@main/"
   ],
   "timeout_ms": 7000
 }

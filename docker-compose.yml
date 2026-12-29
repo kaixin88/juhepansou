@@ -1,7 +1,7 @@
 services:
-  juhe-pan-search:
-    image: ghcr.io/kaixin88/juhepansou:${IMAGE_TAG:-latest}
-    container_name: juhe-pan-search
+  qidianpansou:
+    image: ghcr.io/kaixin88/qidianpansou:${IMAGE_TAG:-latest}
+    container_name: qidianpansou
     restart: unless-stopped
     ports:
       - "${PORT:-8080}:8080"
@@ -10,7 +10,7 @@ services:
       PORT: 8080
       DATA_DIR: /app/data
       CACHE_DIR: /app/data/cache
-      DB_PATH: /app/data/juhe.db
+      DB_PATH: /app/data/qidian.db
       # 可选：固定一个访问密钥；留空则首次启动自动生成，登录后在「API 与密钥」查看
       API_KEY: ${API_KEY:-}
       # 可选：全局出口代理（HTTP / SOCKS5）

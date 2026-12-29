@@ -2,7 +2,7 @@
   "schema": 1,
   "version": 1,
   "updated_at": "2026-12-30",
-  "description": "聚合网盘搜索 云端搜索源目录。level 1 为最高优先级（默认仅 99盘），level 2 为普通优先级；base_url 为对应搜索源地址。",
+  "description": "起点聚合网盘搜索 云端搜索源目录。level 1 为最高优先级（默认仅 99盘），level 2 为普通优先级；base_url 为对应搜索源地址。",
   "sources": [
     {
       "id": "99pan",

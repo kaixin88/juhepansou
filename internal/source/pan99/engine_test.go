@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"juhe-pan-search/internal/model"
+	"github.com/kaixin88/qidianpansou/internal/model"
 )
 
 const sampleSearchJSON = `{

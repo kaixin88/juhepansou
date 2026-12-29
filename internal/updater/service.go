@@ -17,14 +17,14 @@ import (
 	"sync"
 	"time"
 
-	"juhe-pan-search/catalog"
-	"juhe-pan-search/internal/store"
+	"github.com/kaixin88/qidianpansou/catalog"
+	"github.com/kaixin88/qidianpansou/internal/store"
 )
 
 const (
 	keyStatusJSON  = "update_status_json"
 	keyReleaseJSON = "update_release_json"
-	repoSlug       = "kaixin88/juhepansou"
+	repoSlug       = "kaixin88/qidianpansou"
 )
 
 // Release mirrors the GitHub Releases API response fields we need.
@@ -362,7 +362,7 @@ func (s *Service) StartDaily(stop <-chan struct{}) {
 			}
 		}()
 		if _, err := s.CheckIfDue(ctx); err != nil {
-			log.Printf("[聚合网盘搜索] 每日更新检测失败: %v", err)
+			log.Printf("[起点聚合网盘搜索] 每日更新检测失败: %v", err)
 		}
 	}()
 }
@@ -475,7 +475,7 @@ func (s *Service) applyStagedBinary(ctx context.Context, asset Asset, mirrors ca
 	if err := os.MkdirAll(binDir, 0o755); err != nil {
 		return ApplyResult{}, err
 	}
-	target := filepath.Join(binDir, "juhe-pan-search")
+	target := filepath.Join(binDir, "qidianpansou")
 	if err := os.Rename(path, target); err != nil {
 		return ApplyResult{}, err
 	}
@@ -711,17 +711,17 @@ func selectAsset(rel Release, edition, arch string) *Asset {
 			arch = runtime.GOARCH
 		}
 		if arch == "386" {
-			want = "juhepansou-386.exe"
+			want = "qidianpansou-386.exe"
 		} else {
-			want = "juhepansou.exe"
+			want = "qidianpansou.exe"
 		}
 	case "macos":
-		want = "juhepansou-desktop-macos-universal.zip"
+		want = "qidianpansou-desktop-macos-universal.zip"
 	case "linux", "docker":
 		if arch == "" {
 			arch = runtime.GOARCH
 		}
-		want = "juhe-pan-search-linux-" + arch
+		want = "qidianpansou-linux-" + arch
 	default:
 		return nil
 	}
@@ -764,7 +764,7 @@ func fetchFastestRelease(ctx context.Context, mirrors catalog.MirrorsFile) (Rele
 				ch <- res{url: target, err: err}
 				return
 			}
-			req.Header.Set("User-Agent", "juhepansou-updater/1.0")
+			req.Header.Set("User-Agent", "qidianpansou-updater/1.0")
 			req.Header.Set("Accept", "application/vnd.github+json")
 			resp, err := client.Do(req)
 			if err != nil {

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"juhe-pan-search/internal/model"
-	"juhe-pan-search/internal/store"
+	"github.com/kaixin88/qidianpansou/internal/model"
+	"github.com/kaixin88/qidianpansou/internal/store"
 )
 
 func TestUnifiedFromRawLinksSkipsMagnet(t *testing.T) {

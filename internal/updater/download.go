@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"juhe-pan-search/catalog"
+	"github.com/kaixin88/qidianpansou/catalog"
 )
 
 type probeResult struct {
@@ -109,7 +109,7 @@ func orderCandidatesBySpeed(ctx context.Context, candidates []string) []string {
 				return
 			}
 			req.Header.Set("Range", "bytes=0-1023")
-			req.Header.Set("User-Agent", "juhepansou-updater/1.0")
+			req.Header.Set("User-Agent", "qidianpansou-updater/1.0")
 			resp, err := client.Do(req)
 			if err != nil {
 				ch <- probeResult{}
@@ -159,7 +159,7 @@ func downloadOne(ctx context.Context, target, dest string, wantSize int64, wantH
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", "juhepansou-updater/1.0")
+	req.Header.Set("User-Agent", "qidianpansou-updater/1.0")
 	client := &http.Client{
 		Transport: &http.Transport{
 			Proxy:               nil,

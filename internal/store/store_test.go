@@ -10,7 +10,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"juhe-pan-search/internal/model"
+	"github.com/kaixin88/qidianpansou/internal/model"
 )
 
 func openTestStore(t *testing.T) *Store {

@@ -9,12 +9,12 @@ import (
 	"sync"
 	"time"
 
-	"juhe-pan-search/internal/model"
-	"juhe-pan-search/internal/netutil"
-	"juhe-pan-search/internal/source/pan99"
-	"juhe-pan-search/internal/source/pansou"
-	"juhe-pan-search/internal/tokenizer"
-	"juhe-pan-search/internal/verifier"
+	"github.com/kaixin88/qidianpansou/internal/model"
+	"github.com/kaixin88/qidianpansou/internal/netutil"
+	"github.com/kaixin88/qidianpansou/internal/source/pan99"
+	"github.com/kaixin88/qidianpansou/internal/source/pansou"
+	"github.com/kaixin88/qidianpansou/internal/tokenizer"
+	"github.com/kaixin88/qidianpansou/internal/verifier"
 )
 
 // Aggregator coordinates search sources, deduplication, anonymous link

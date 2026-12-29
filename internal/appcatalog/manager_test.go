@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"juhe-pan-search/catalog"
-	"juhe-pan-search/internal/model"
-	"juhe-pan-search/internal/store"
+	"github.com/kaixin88/qidianpansou/catalog"
+	"github.com/kaixin88/qidianpansou/internal/model"
+	"github.com/kaixin88/qidianpansou/internal/store"
 )
 
 func newTestManager(t *testing.T, now *time.Time, fetch func(context.Context, []string, func([]byte) error, time.Duration) ([]byte, string, error)) (*Manager, *store.Store) {

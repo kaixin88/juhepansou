@@ -23,10 +23,10 @@ import (
 	"sync"
 	"time"
 
-	"juhe-pan-search/catalog"
-	"juhe-pan-search/internal/model"
-	"juhe-pan-search/internal/source/pansou"
-	"juhe-pan-search/internal/store"
+	"github.com/kaixin88/qidianpansou/catalog"
+	"github.com/kaixin88/qidianpansou/internal/model"
+	"github.com/kaixin88/qidianpansou/internal/source/pansou"
+	"github.com/kaixin88/qidianpansou/internal/store"
 )
 
 const (
@@ -136,7 +136,7 @@ func New(st *store.Store, opts Options) *Manager {
 		m.status = m.defaultStatus()
 		m.refreshStatusCountsLocked()
 		if err := m.applyCatalog(m.sources); err != nil {
-			log.Printf("[聚合网盘搜索] 应用内置搜索源配置失败: %v", err)
+			log.Printf("[起点聚合网盘搜索] 应用内置搜索源配置失败: %v", err)
 		}
 		return m
 	}
@@ -183,11 +183,11 @@ func (m *Manager) Start() {
 			defer scancel()
 			st, err := m.Sync(sctx, false)
 			if err != nil {
-				log.Printf("[聚合网盘搜索] 云端搜索源配置检测失败，已使用内置默认配置: %v", err)
+				log.Printf("[起点聚合网盘搜索] 云端搜索源配置检测失败，已使用内置默认配置: %v", err)
 				return
 			}
 			if st.CheckedAt != "" {
-				log.Printf("[聚合网盘搜索] 搜索源配置已就绪（来源=%s，源数量=%d，启用=%d）", st.Source, st.SourceCount, st.EnabledCount)
+				log.Printf("[起点聚合网盘搜索] 搜索源配置已就绪（来源=%s，源数量=%d，启用=%d）", st.Source, st.SourceCount, st.EnabledCount)
 			}
 		}()
 	})
@@ -369,7 +369,7 @@ func (m *Manager) Sync(ctx context.Context, force bool) (Status, error) {
 	// Apply to DB. Even on failure we apply built-in defaults (user overrides
 	// remain untouched) so no stale remote source URL survives.
 	if err := m.applyCatalog(newSources); err != nil {
-		log.Printf("[聚合网盘搜索] 应用云端搜索源配置失败: %v", err)
+		log.Printf("[起点聚合网盘搜索] 应用云端搜索源配置失败: %v", err)
 	}
 	m.reload()
 
@@ -460,7 +460,7 @@ func (m *Manager) applyCatalog(cat catalog.SourcesFile) error {
 			continue
 		}
 		if !pansou.IsKnownPluginID(spec.ID) {
-			log.Printf("[聚合网盘搜索] 忽略当前版本不支持的云端搜索源: %s", spec.ID)
+			log.Printf("[起点聚合网盘搜索] 忽略当前版本不支持的云端搜索源: %s", spec.ID)
 			continue
 		}
 		p := pmap[spec.ID]
@@ -679,7 +679,7 @@ func fetchFastest(ctx context.Context, candidates []string, validate func([]byte
 				ch <- fetchResult{url: target, err: err}
 				return
 			}
-			req.Header.Set("User-Agent", "juhepansou-catalog/1.0")
+			req.Header.Set("User-Agent", "qidianpansou-catalog/1.0")
 			req.Header.Set("Accept", "application/json")
 			resp, err := client.Do(req)
 			if err != nil {

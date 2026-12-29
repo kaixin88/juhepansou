@@ -13,8 +13,8 @@ import (
 	"syscall"
 	"time"
 
-	"juhe-pan-search/internal/appcore"
-	"juhe-pan-search/internal/config"
+	"github.com/kaixin88/qidianpansou/internal/appcore"
+	"github.com/kaixin88/qidianpansou/internal/config"
 )
 
 // ipv6Manager starts and stops the optional IPv6 listener at runtime. The
@@ -47,7 +47,7 @@ func (m *ipv6Manager) Set(enabled bool) error {
 	m.ln = ln
 	go func(l net.Listener) {
 		if err := m.srv.Serve(l); err != nil && !errors.Is(err, http.ErrServerClosed) && !errors.Is(err, net.ErrClosed) {
-			log.Printf("[聚合网盘搜索] IPv6 监听异常退出: %v", err)
+			log.Printf("[起点聚合网盘搜索] IPv6 监听异常退出: %v", err)
 		}
 	}(ln)
 	return nil
@@ -64,17 +64,17 @@ var defaultAdminPassword = "false"
 
 func main() {
 	cfg := config.Load()
-	log.Printf("[聚合网盘搜索] 启动中... 数据目录=%s", cfg.DataDir)
+	log.Printf("[起点聚合网盘搜索] 启动中... 数据目录=%s", cfg.DataDir)
 
 	isFnOS := defaultAdminPassword == "true"
-	edition := os.Getenv("JUHE_EDITION")
+	edition := os.Getenv("QIDIAN_EDITION")
 	if edition == "" {
 		edition = "linux"
 	}
 	core, err := appcore.Open(cfg, appcore.Options{
 		RequireAdminPassword: isFnOS,
 		Edition:              edition,
-		StagedUpdate:         os.Getenv("JUHE_STAGED_UPDATE") == "1",
+		StagedUpdate:         os.Getenv("QIDIAN_STAGED_UPDATE") == "1",
 		DisableUpdater:       isFnOS,
 	})
 	if err != nil {
@@ -123,20 +123,20 @@ func main() {
 		})
 	}
 
-	log.Printf("[聚合网盘搜索] 已监听 http://%s (IPv4；IPv6 访问默认关闭，可在 Web UI「系统设置」中开启)", addr)
+	log.Printf("[起点聚合网盘搜索] 已监听 http://%s (IPv4；IPv6 访问默认关闭，可在 Web UI「系统设置」中开启)", addr)
 	if settings.ListenIPv6 {
 		if err := v6.Set(true); err != nil {
-			log.Printf("[聚合网盘搜索] 已保存的设置要求开启 IPv6 监听，但绑定失败: %v", err)
+			log.Printf("[起点聚合网盘搜索] 已保存的设置要求开启 IPv6 监听，但绑定失败: %v", err)
 		} else {
-			log.Printf("[聚合网盘搜索] 已按设置开启 IPv6 监听 [::]:%d（风险提示：局域网及公网 IPv6 设备可能直接访问本服务，请确保已设置管理密码或仅在可信局域网使用）", cfg.Port)
+			log.Printf("[起点聚合网盘搜索] 已按设置开启 IPv6 监听 [::]:%d（风险提示：局域网及公网 IPv6 设备可能直接访问本服务，请确保已设置管理密码或仅在可信局域网使用）", cfg.Port)
 		}
 	}
 	if core.Server.ConsolePasswordEnabled() {
-		log.Printf("[聚合网盘搜索] 控制台已启用管理密码保护；对外 API 默认已启用 API Key 保护，当前默认密钥: %s", core.DefaultKey)
-		log.Printf("[聚合网盘搜索] 完整密钥与调用示例请在登录控制台后打开 Web UI →「API 与密钥」页面查看；AI 调用默认关闭，可在「AI 调用」中开启")
+		log.Printf("[起点聚合网盘搜索] 控制台已启用管理密码保护；对外 API 默认已启用 API Key 保护，当前默认密钥: %s", core.DefaultKey)
+		log.Printf("[起点聚合网盘搜索] 完整密钥与调用示例请在登录控制台后打开 Web UI →「API 与密钥」页面查看；AI 调用默认关闭，可在「AI 调用」中开启")
 	} else {
-		log.Printf("[聚合网盘搜索] 控制台当前无需管理密码（仅飞牛端默认启用，可在「设置」中手动开启）；对外 API 默认已启用 API Key 保护，当前默认密钥: %s", core.DefaultKey)
-		log.Printf("[聚合网盘搜索] 完整密钥与调用示例请打开 Web UI →「API 与密钥」页面查看；AI 调用默认关闭，可在「AI 调用」中开启")
+		log.Printf("[起点聚合网盘搜索] 控制台当前无需管理密码（仅飞牛端默认启用，可在「设置」中手动开启）；对外 API 默认已启用 API Key 保护，当前默认密钥: %s", core.DefaultKey)
+		log.Printf("[起点聚合网盘搜索] 完整密钥与调用示例请打开 Web UI →「API 与密钥」页面查看；AI 调用默认关闭，可在「AI 调用」中开启")
 	}
 
 	go func() {
@@ -148,7 +148,7 @@ func main() {
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
 	<-sigCh
-	log.Println("[聚合网盘搜索] 正在优雅退出...")
+	log.Println("[起点聚合网盘搜索] 正在优雅退出...")
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	v6.Close()

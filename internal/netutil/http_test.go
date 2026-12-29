@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"juhe-pan-search/internal/model"
+	"github.com/kaixin88/qidianpansou/internal/model"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)

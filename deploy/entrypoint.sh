@@ -4,7 +4,7 @@ set -e
 DATA_DIR="${DATA_DIR:-/app/data}"
 CACHE_DIR="${CACHE_DIR:-$DATA_DIR/cache}"
 IMAGE_VERSION="$(cat /app/VERSION 2>/dev/null || echo 0.0.0)"
-STAGED_BIN="$DATA_DIR/bin/juhe-pan-search"
+STAGED_BIN="$DATA_DIR/bin/qidianpansou"
 STAGED_VERSION="$(cat "$DATA_DIR/bin/VERSION" 2>/dev/null || echo 0.0.0)"
 
 # One-click in-app upgrades stage a newer verified binary into the persistent
@@ -23,7 +23,7 @@ ver_gt() {
   }'
 }
 
-BIN="/app/juhe-pan-search"
+BIN="/app/qidianpansou"
 if [ -x "$STAGED_BIN" ] && ver_gt "$STAGED_VERSION" "$IMAGE_VERSION"; then
   BIN="$STAGED_BIN"
 fi

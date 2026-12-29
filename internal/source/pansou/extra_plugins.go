@@ -25,8 +25,8 @@ import (
 
 	"github.com/PuerkitoBio/goquery"
 
-	"juhe-pan-search/internal/model"
-	"juhe-pan-search/internal/netutil"
+	"github.com/kaixin88/qidianpansou/internal/model"
+	"github.com/kaixin88/qidianpansou/internal/netutil"
 )
 
 // --- shared helpers for built-in public PanSou-style plugins ---

@@ -59,7 +59,7 @@ function goTab(tab: Tab) {
 function applyTheme(dark: boolean) {
   darkMode.value = dark
   document.documentElement.classList.toggle('dark', dark)
-  localStorage.setItem('juhe_theme', dark ? 'dark' : 'light')
+  localStorage.setItem('qidian_theme', dark ? 'dark' : 'light')
 }
 
 function toggleTheme() {
@@ -160,7 +160,7 @@ const pageTitle = computed(() => {
 })
 
 onMounted(() => {
-  const saved = localStorage.getItem('juhe_theme')
+  const saved = localStorage.getItem('qidian_theme')
   if (saved === 'dark') applyTheme(true)
   else if (saved === 'light') applyTheme(false)
   else applyTheme(window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false)
@@ -183,7 +183,7 @@ onMounted(() => {
         </div>
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
-            <div class="font-bold text-base tracking-tight leading-tight">聚合网盘搜索</div>
+            <div class="font-bold text-base tracking-tight leading-tight">起点聚合网盘搜索</div>
             <span
               v-if="desktopMode"
               class="shrink-0 text-[9px] font-semibold px-1.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 border border-indigo-500/20"
@@ -265,7 +265,7 @@ onMounted(() => {
             <Cloud class="h-4 w-4" />
           </div>
           <div>
-            <div class="font-bold text-sm leading-tight">聚合网盘搜索</div>
+            <div class="font-bold text-sm leading-tight">起点聚合网盘搜索</div>
             <div class="text-[10px] text-slate-500 dark:text-slate-400">{{ pageTitle }}</div>
           </div>
         </div>
@@ -397,7 +397,7 @@ onMounted(() => {
         <div v-if="desktopMode" class="rounded-2xl bg-indigo-500/5 dark:bg-indigo-500/10 border border-indigo-500/15 p-3 space-y-2">
           <div class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
             桌面版默认无需管理密码，出现此页面说明已在「设置」中手动启用。请输入你设置的管理密码；若忘记密码，可打开数据目录，删除
-            <span class="font-semibold text-slate-700 dark:text-slate-200">juhe.db</span>
+            <span class="font-semibold text-slate-700 dark:text-slate-200">qidian.db</span>
             中 settings 表的
             <span class="font-semibold text-slate-700 dark:text-slate-200">admin_password_hash</span>
             记录后重启应用。数据目录：<span class="break-all">{{ desktopDataPath }}</span>
@@ -408,7 +408,7 @@ onMounted(() => {
         </div>
         <div v-else class="text-[11px] text-slate-400 dark:text-slate-500 flex items-start gap-1.5">
           <X class="h-3.5 w-3.5 shrink-0 mt-0.5" />
-          <span>仅飞牛 FPK 版默认启用管理密码，初始密码见应用数据目录 initial_password.txt 或应用日志；其他端默认免密，可手动设置。若遗忘，可在数据目录删除 data/juhe.db 的 settings 表中 admin_password_hash 记录并重启服务，飞牛端会重新生成初始密码文件。</span>
+          <span>仅飞牛 FPK 版默认启用管理密码，初始密码见应用数据目录 initial_password.txt 或应用日志；其他端默认免密，可手动设置。若遗忘，可在数据目录删除 data/qidian.db 的 settings 表中 admin_password_hash 记录并重启服务，飞牛端会重新生成初始密码文件。</span>
         </div>
       </div>
     </div>

@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"juhe-pan-search/internal/config"
-	"juhe-pan-search/internal/store"
+	"github.com/kaixin88/qidianpansou/internal/config"
+	"github.com/kaixin88/qidianpansou/internal/store"
 )
 
 func testConfig(t *testing.T) config.Config {
@@ -14,7 +14,7 @@ func testConfig(t *testing.T) config.Config {
 	dir := t.TempDir()
 	return config.Config{
 		DataDir:     dir,
-		DBPath:      filepath.Join(dir, "juhe.db"),
+		DBPath:      filepath.Join(dir, "qidian.db"),
 		CacheDir:    filepath.Join(dir, "cache"),
 		CORSOrigins: "*",
 	}

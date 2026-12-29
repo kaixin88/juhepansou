@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"juhe-pan-search/internal/model"
+	"github.com/kaixin88/qidianpansou/internal/model"
 )
 
 type jsonRPCReq struct {
@@ -81,8 +81,8 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 				"tools": map[string]any{},
 			},
 			"serverInfo": map[string]any{
-				"name":    "juhe-pan-search",
-				"version": "1.2.0",
+				"name":    "qidianpansou",
+				"version": "1.3.0",
 			},
 		})
 	case "ping":

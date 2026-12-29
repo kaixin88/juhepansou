@@ -176,7 +176,7 @@ curl -N -H "X-API-Key: ${key}" \\
     mcp: JSON.stringify(
       {
         mcpServers: {
-          'juhe-pan-search': {
+          'qidianpansou': {
             url: `${base}/mcp`,
             headers: {
               'X-API-Key': key,

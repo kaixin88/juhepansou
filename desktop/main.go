@@ -1,6 +1,6 @@
 //go:build desktop
 
-// Command desktop is the Windows/macOS desktop edition of 聚合网盘搜索.
+// Command desktop is the Windows/macOS desktop edition of 起点聚合网盘搜索.
 // It runs the full Go backend in-process, exposes the HTTP API (REST + MCP) on
 // the loopback-only address 127.0.0.1 (port 8520 by default, random fallback)
 // for native fetch/SSE streaming and local AI assistants, and renders the
@@ -33,10 +33,10 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"juhe-pan-search/internal/appcore"
-	"juhe-pan-search/internal/config"
-	"juhe-pan-search/internal/version"
-	"juhe-pan-search/internal/webui"
+	"github.com/kaixin88/qidianpansou/internal/appcore"
+	"github.com/kaixin88/qidianpansou/internal/config"
+	"github.com/kaixin88/qidianpansou/internal/version"
+	"github.com/kaixin88/qidianpansou/internal/webui"
 )
 
 // appVersion is kept in sync with desktop/wails.json info.productVersion,
@@ -54,9 +54,9 @@ func appEdition() string {
 
 func windowTitle() string {
 	if fixedEdition {
-		return "聚合网盘搜索 v" + appVersion + " fixed"
+		return "起点聚合网盘搜索 v" + appVersion + " fixed"
 	}
-	return "聚合网盘搜索"
+	return "起点聚合网盘搜索"
 }
 
 // defaultDesktopPort is a stable loopback port so an AI assistant's MCP
@@ -88,11 +88,11 @@ type DesktopApp struct {
 func (a *DesktopApp) startup(ctx context.Context) {
 	a.ctx = ctx
 	if a.initErr != nil {
-		log.Printf("[聚合网盘搜索] 桌面端启动失败: %v", a.initErr)
+		log.Printf("[起点聚合网盘搜索] 桌面端启动失败: %v", a.initErr)
 		go func() {
 			_, _ = wailsruntime.MessageDialog(ctx, wailsruntime.MessageDialogOptions{
 				Type:    wailsruntime.ErrorDialog,
-				Title:   "聚合网盘搜索启动失败",
+				Title:   "起点聚合网盘搜索启动失败",
 				Message: a.initErr.Error(),
 			})
 			wailsruntime.Quit(ctx)
@@ -115,7 +115,7 @@ func (a *DesktopApp) initialize() error {
 	}
 	a.logFile = logFile
 	log.SetOutput(logFile)
-	log.Printf("[聚合网盘搜索] 桌面版 %s 启动中... 数据目录=%s", appVersion, dataDir)
+	log.Printf("[起点聚合网盘搜索] 桌面版 %s 启动中... 数据目录=%s", appVersion, dataDir)
 
 	core, err := appcore.Open(cfg, appcore.Options{DesktopAuth: true, Edition: runtime.GOOS, FixedEdition: fixedEdition})
 	if err != nil {
@@ -141,7 +141,7 @@ func (a *DesktopApp) initialize() error {
 	}
 	go func() {
 		if err := apiSrv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) && !errors.Is(err, net.ErrClosed) {
-			log.Printf("[聚合网盘搜索] 桌面本地服务异常退出: %v", err)
+			log.Printf("[起点聚合网盘搜索] 桌面本地服务异常退出: %v", err)
 		}
 	}()
 
@@ -165,7 +165,7 @@ func (a *DesktopApp) initialize() error {
 		})
 	}
 
-	log.Printf("[聚合网盘搜索] 桌面本地服务已启动: %s；控制台默认无需管理密码；AI 调用（MCP）默认关闭；默认 API Key: %s", a.apiBase, core.DefaultKey)
+	log.Printf("[起点聚合网盘搜索] 桌面本地服务已启动: %s；控制台默认无需管理密码；AI 调用（MCP）默认关闭；默认 API Key: %s", a.apiBase, core.DefaultKey)
 	return nil
 }
 
@@ -180,7 +180,7 @@ func listenDesktopAPI() (net.Listener, error) {
 	if fallbackErr != nil {
 		return nil, fmt.Errorf("默认端口 127.0.0.1:%s 不可用(%v)，随机回环端口也启动失败: %w", defaultDesktopPort, err, fallbackErr)
 	}
-	log.Printf("[聚合网盘搜索] 默认回环端口 127.0.0.1:%s 被占用，本次改用随机端口 %s（AI 调用配置需使用当前地址）", defaultDesktopPort, fallback.Addr().String())
+	log.Printf("[起点聚合网盘搜索] 默认回环端口 127.0.0.1:%s 被占用，本次改用随机端口 %s（AI 调用配置需使用当前地址）", defaultDesktopPort, fallback.Addr().String())
 	return fallback, nil
 }
 
@@ -269,7 +269,7 @@ func (a *DesktopApp) assetHandler() http.Handler {
 		initErr := a.initErr
 		a.mu.RUnlock()
 		if initErr != nil {
-			http.Error(w, "聚合网盘搜索启动失败："+initErr.Error(), http.StatusInternalServerError)
+			http.Error(w, "起点聚合网盘搜索启动失败："+initErr.Error(), http.StatusInternalServerError)
 			return
 		}
 		if core == nil || base == "" {
@@ -288,7 +288,7 @@ func (a *DesktopApp) assetHandler() http.Handler {
 				return
 			}
 			infoJSON, _ := json.Marshal(desktopInfo{APIBase: base, Version: appVersion, DataDir: dataDir, Edition: appEdition()})
-			bootstrap := "<script>window.__JUHE_DESKTOP__=" + string(infoJSON) + ";</script>"
+			bootstrap := "<script>window.__QIDIAN_DESKTOP__=" + string(infoJSON) + ";</script>"
 			html := strings.Replace(string(raw), "</head>", bootstrap+"</head>", 1)
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.Header().Set("Cache-Control", "no-cache")
@@ -316,7 +316,7 @@ func desktopConfig() (config.Config, string, error) {
 		if err != nil {
 			return cfg, "", err
 		}
-		dataDir = filepath.Join(base, "JuhePanSearch")
+		dataDir = filepath.Join(base, "QidianPanSearch")
 	}
 	abs, err := filepath.Abs(dataDir)
 	if err != nil {
@@ -324,7 +324,7 @@ func desktopConfig() (config.Config, string, error) {
 	}
 	cfg.DataDir = abs
 	if strings.TrimSpace(os.Getenv("DB_PATH")) == "" {
-		cfg.DBPath = filepath.Join(abs, "juhe.db")
+		cfg.DBPath = filepath.Join(abs, "qidian.db")
 	}
 	if strings.TrimSpace(os.Getenv("CACHE_DIR")) == "" {
 		cfg.CacheDir = filepath.Join(abs, "cache")
@@ -341,15 +341,15 @@ func main() {
 	// initialisation to OnStartup can race the first index.html/API request.
 	if err := app.initialize(); err != nil {
 		app.initErr = err
-		log.Printf("[聚合网盘搜索] 桌面端启动失败: %v", err)
+		log.Printf("[起点聚合网盘搜索] 桌面端启动失败: %v", err)
 	}
 
 	about := &mac.AboutInfo{
 		Title:   windowTitle(),
-		Message: "多平台聚合网盘搜索桌面版\n版本 " + appVersion + "\nMIT License · kaixin88",
+		Message: "起点聚合网盘搜索（Qidian PanSearch）\n版本 " + appVersion + "\nMIT License · kaixin88",
 	}
 	if fixedEdition {
-		about.Message = "聚合网盘搜索 v" + appVersion + " fixed\nMIT License · kaixin88"
+		about.Message = "起点聚合网盘搜索 v" + appVersion + " fixed\nMIT License · kaixin88"
 	}
 	err := wails.Run(&options.App{
 		Title:     windowTitle(),
@@ -371,15 +371,15 @@ func main() {
 			BackdropType:     windows.None,
 			DisablePinchZoom: true,
 			Messages: &windows.Messages{
-				InstallationRequired: "聚合网盘搜索桌面版需要 Microsoft Edge WebView2 运行库，按“确定”开始下载并安装。",
+				InstallationRequired: "起点聚合网盘搜索桌面版需要 Microsoft Edge WebView2 运行库，按“确定”开始下载并安装。",
 				UpdateRequired:       "Microsoft Edge WebView2 运行库需要更新，按“确定”开始下载并安装。",
 				MissingRequirements:  "缺少运行环境",
 				Webview2NotInstalled: "未安装 Microsoft Edge WebView2 运行库",
 				Error:                "运行错误",
 				FailedToInstall:      "WebView2 运行库安装失败，请重试。",
-				DownloadPage:         "聚合网盘搜索需要 Microsoft Edge WebView2 运行库，按“确定”打开下载页面。",
+				DownloadPage:         "起点聚合网盘搜索需要 Microsoft Edge WebView2 运行库，按“确定”打开下载页面。",
 				PressOKToInstall:     "按“确定”开始安装。",
-				ContactAdmin:         "聚合网盘搜索需要 Microsoft Edge WebView2 运行库，请联系系统管理员。",
+				ContactAdmin:         "起点聚合网盘搜索需要 Microsoft Edge WebView2 运行库，请联系系统管理员。",
 				InvalidFixedWebview2: "指定的 WebView2 运行库无效，请检查安装路径。",
 				WebView2ProcessCrash: "WebView2 进程异常退出，请重新启动应用。",
 			},
@@ -390,11 +390,11 @@ func main() {
 			About:      about,
 		},
 		SingleInstanceLock: &options.SingleInstanceLock{
-			UniqueId: "cn.kaixin88.juhepansou.desktop",
+			UniqueId: "cn.kaixin88.qidianpansou.desktop",
 		},
 	})
 	if err != nil {
-		log.Printf("[聚合网盘搜索] 桌面端退出异常: %v", err)
+		log.Printf("[起点聚合网盘搜索] 桌面端退出异常: %v", err)
 		fmt.Fprintln(os.Stderr, "Error:", err)
 	}
 }

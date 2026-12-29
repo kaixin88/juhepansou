@@ -12,8 +12,8 @@ import (
 
 	"golang.org/x/net/html"
 
-	"juhe-pan-search/internal/model"
-	"juhe-pan-search/internal/netutil"
+	"github.com/kaixin88/qidianpansou/internal/model"
+	"github.com/kaixin88/qidianpansou/internal/netutil"
 )
 
 // Plugin represents a built-in PanSou-style search adapter.

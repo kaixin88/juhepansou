@@ -3,7 +3,7 @@ package source
 import (
 	"context"
 
-	"juhe-pan-search/internal/model"
+	"github.com/kaixin88/qidianpansou/internal/model"
 )
 
 // SearchSource is the unified interface implemented by static shard engines and PanSou plugins.

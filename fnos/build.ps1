@@ -105,7 +105,7 @@ try {
         } finally { Pop-Location }
         if (!(Test-Path -LiteralPath $out -PathType Leaf)) { throw "未生成二进制：$out" }
 
-        $releaseOut = Join-Path $Dist ("juhe-pan-search-linux-$arch")
+        $releaseOut = Join-Path $Dist ("qidianpansou-linux-$arch")
         Write-Host "Building standalone linux/$arch -> $releaseOut"
         Push-Location $Root
         try {

@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"juhe-pan-search/catalog"
-	"juhe-pan-search/internal/store"
+	"github.com/kaixin88/qidianpansou/catalog"
+	"github.com/kaixin88/qidianpansou/internal/store"
 )
 
 func TestCompareVersions(t *testing.T) {
@@ -40,25 +40,25 @@ func TestCompareVersions(t *testing.T) {
 
 func TestSelectAssetByEdition(t *testing.T) {
 	rel := Release{Assets: []Asset{
-		{Name: "juhepansou.exe"},
-		{Name: "juhepansou-386.exe"},
-		{Name: "juhepansou-desktop-macos-universal.zip"},
-		{Name: "juhe-pan-search-linux-amd64"},
-		{Name: "juhe-pan-search-linux-arm64"},
+		{Name: "qidianpansou.exe"},
+		{Name: "qidianpansou-386.exe"},
+		{Name: "qidianpansou-desktop-macos-universal.zip"},
+		{Name: "qidianpansou-linux-amd64"},
+		{Name: "qidianpansou-linux-arm64"},
 	}}
-	if a := selectAsset(rel, "windows", "amd64"); a == nil || a.Name != "juhepansou.exe" {
+	if a := selectAsset(rel, "windows", "amd64"); a == nil || a.Name != "qidianpansou.exe" {
 		t.Fatalf("windows asset mismatch: %+v", a)
 	}
-	if a := selectAsset(rel, "windows", "386"); a == nil || a.Name != "juhepansou-386.exe" {
+	if a := selectAsset(rel, "windows", "386"); a == nil || a.Name != "qidianpansou-386.exe" {
 		t.Fatalf("windows 386 asset mismatch: %+v", a)
 	}
-	if a := selectAsset(rel, "macos", "arm64"); a == nil || a.Name != "juhepansou-desktop-macos-universal.zip" {
+	if a := selectAsset(rel, "macos", "arm64"); a == nil || a.Name != "qidianpansou-desktop-macos-universal.zip" {
 		t.Fatalf("macos asset mismatch: %+v", a)
 	}
-	if a := selectAsset(rel, "docker", "arm64"); a == nil || a.Name != "juhe-pan-search-linux-arm64" {
+	if a := selectAsset(rel, "docker", "arm64"); a == nil || a.Name != "qidianpansou-linux-arm64" {
 		t.Fatalf("docker arm64 asset mismatch: %+v", a)
 	}
-	if a := selectAsset(rel, "linux", "amd64"); a == nil || a.Name != "juhe-pan-search-linux-amd64" {
+	if a := selectAsset(rel, "linux", "amd64"); a == nil || a.Name != "qidianpansou-linux-amd64" {
 		t.Fatalf("linux amd64 asset mismatch: %+v", a)
 	}
 	if a := selectAsset(rel, "fnos", "arm64"); a != nil {
@@ -110,10 +110,10 @@ func newFakeReleaseServer(t *testing.T) *fakeReleaseServer {
 	f := &fakeReleaseServer{release: map[string]any{
 		"tag_name": "v1.2.0",
 		"name":     "v1.2.0",
-		"html_url": "https://github.com/kaixin88/juhepansou/releases/tag/v1.2.0",
+		"html_url": "https://github.com/kaixin88/qidianpansou/releases/tag/v1.2.0",
 		"body":     "test release",
 		"assets": []map[string]any{
-			{"name": "juhepansou.exe", "size": 10, "digest": "", "browser_download_url": "https://example.invalid/juhepansou.exe"},
+			{"name": "qidianpansou.exe", "size": 10, "digest": "", "browser_download_url": "https://example.invalid/qidianpansou.exe"},
 		},
 	}}
 	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -231,7 +231,7 @@ func TestDownloadAssetVerifiesSHA256AndUsesMirror(t *testing.T) {
 	}))
 	defer dead.Close()
 
-	asset := Asset{Name: "juhe-pan-search-linux-amd64", Size: int64(len(payload)), Digest: digest, BrowserDownloadURL: dead.URL + "/download"}
+	asset := Asset{Name: "qidianpansou-linux-amd64", Size: int64(len(payload)), Digest: digest, BrowserDownloadURL: dead.URL + "/download"}
 	mirrors := catalog.MirrorsFile{GitHubProxies: []string{fast.URL + "/proxy/"}}
 	destDir := t.TempDir()
 	path, mirror, err := downloadAsset(context.Background(), asset, mirrors, destDir)
@@ -247,7 +247,7 @@ func TestDownloadAssetVerifiesSHA256AndUsesMirror(t *testing.T) {
 	}
 
 	// Both direct and proxy serve payload; a tampered digest must fail verification.
-	directAsset := Asset{Name: "juhe-pan-search-linux-amd64", Size: int64(len(payload)), Digest: "sha256:" + strings.Repeat("0", 64), BrowserDownloadURL: fast.URL + "/download"}
+	directAsset := Asset{Name: "qidianpansou-linux-amd64", Size: int64(len(payload)), Digest: "sha256:" + strings.Repeat("0", 64), BrowserDownloadURL: fast.URL + "/download"}
 	directMirrors := catalog.MirrorsFile{GitHubProxies: []string{fast.URL + "/proxy/"}}
 	if _, _, err := downloadAsset(context.Background(), directAsset, directMirrors, t.TempDir()); err == nil || !strings.Contains(err.Error(), "SHA256") {
 		t.Fatalf("expected SHA256 failure, got %v", err)

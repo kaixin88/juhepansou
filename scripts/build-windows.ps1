@@ -31,35 +31,35 @@ function Write-Utf8NoBom([string]$Path, [string]$Content) {
 function Set-StandardMetadata([string]$Dir, [string]$Ver, [string]$WinVer) {
     $wailsPath = Join-Path $Dir 'desktop\wails.json'
     $w = [IO.File]::ReadAllText($wailsPath)
-    $w = [regex]::Replace($w, '"productName":\s*"[^"]*"', '"productName": "聚合网盘搜索"')
+    $w = [regex]::Replace($w, '"productName":\s*"[^"]*"', '"productName": "起点聚合网盘搜索"')
     $w = [regex]::Replace($w, '"productVersion":\s*"[^"]*"', '"productVersion": "' + $Ver + '"')
-    $w = [regex]::Replace($w, '"comments":\s*"[^"]*"', '"comments": "多平台聚合网盘搜索桌面版"')
+    $w = [regex]::Replace($w, '"comments":\s*"[^"]*"', '"comments": "起点聚合网盘搜索桌面版（Qidian PanSearch）"')
     Write-Utf8NoBom $wailsPath $w
 
     $infoPath = Join-Path $Dir 'desktop\build\windows\info.json'
     $i = [IO.File]::ReadAllText($infoPath)
     $i = [regex]::Replace($i, '"file_version":\s*"[^"]*"', '"file_version": "' + $WinVer + '"')
     $i = [regex]::Replace($i, '"product_version":\s*"[^"]*"', '"product_version": "' + $WinVer + '"')
-    $i = [regex]::Replace($i, '"FileDescription":\s*"[^"]*"', '"FileDescription": "聚合网盘搜索"')
+    $i = [regex]::Replace($i, '"FileDescription":\s*"[^"]*"', '"FileDescription": "起点聚合网盘搜索"')
     $i = [regex]::Replace($i, '"FileVersion":\s*"[^"]*"', '"FileVersion": "' + $WinVer + '"')
-    $i = [regex]::Replace($i, '"ProductName":\s*"[^"]*"', '"ProductName": "聚合网盘搜索"')
+    $i = [regex]::Replace($i, '"ProductName":\s*"[^"]*"', '"ProductName": "起点聚合网盘搜索"')
     $i = [regex]::Replace($i, '"ProductVersion":\s*"[^"]*"', '"ProductVersion": "' + $Ver + '"')
-    $i = [regex]::Replace($i, '"Comments":\s*"[^"]*"', '"Comments": "多平台聚合网盘搜索桌面版"')
+    $i = [regex]::Replace($i, '"Comments":\s*"[^"]*"', '"Comments": "起点聚合网盘搜索桌面版（Qidian PanSearch）"')
     Write-Utf8NoBom $infoPath $i
 }
 
 function Set-FixedMetadata([string]$Dir, [string]$Ver, [string]$WinVer) {
     $wailsPath = Join-Path $Dir 'desktop\wails.json'
     $w = [IO.File]::ReadAllText($wailsPath)
-    $w = [regex]::Replace($w, '"productName":\s*"[^"]*"', '"productName": "聚合网盘搜索 fixed"')
-    $w = [regex]::Replace($w, '"comments":\s*"[^"]*"', '"comments": "聚合网盘搜索 v' + $Ver + ' fixed"')
+    $w = [regex]::Replace($w, '"productName":\s*"[^"]*"', '"productName": "起点聚合网盘搜索 fixed"')
+    $w = [regex]::Replace($w, '"comments":\s*"[^"]*"', '"comments": "起点聚合网盘搜索 v' + $Ver + ' fixed"')
     Write-Utf8NoBom $wailsPath $w
 
     $infoPath = Join-Path $Dir 'desktop\build\windows\info.json'
     $i = [IO.File]::ReadAllText($infoPath)
-    $i = [regex]::Replace($i, '"FileDescription":\s*"[^"]*"', '"FileDescription": "聚合网盘搜索 v' + $Ver + ' fixed"')
-    $i = [regex]::Replace($i, '"ProductName":\s*"[^"]*"', '"ProductName": "聚合网盘搜索 fixed"')
-    $i = [regex]::Replace($i, '"Comments":\s*"[^"]*"', '"Comments": "聚合网盘搜索 v' + $Ver + ' fixed"')
+    $i = [regex]::Replace($i, '"FileDescription":\s*"[^"]*"', '"FileDescription": "起点聚合网盘搜索 v' + $Ver + ' fixed"')
+    $i = [regex]::Replace($i, '"ProductName":\s*"[^"]*"', '"ProductName": "起点聚合网盘搜索 fixed"')
+    $i = [regex]::Replace($i, '"Comments":\s*"[^"]*"', '"Comments": "起点聚合网盘搜索 v' + $Ver + ' fixed"')
     Write-Utf8NoBom $infoPath $i
 }
 
@@ -89,7 +89,7 @@ try {
     }
 
     $desktopDir = Join-Path $Root 'desktop'
-    $builtExe = Join-Path $desktopDir 'build\bin\juhepansou.exe'
+    $builtExe = Join-Path $desktopDir 'build\bin\qidianpansou.exe'
 
     Write-Host "==> 构建标准版 Windows 64 位 v$Version"
     Push-Location $desktopDir
@@ -97,11 +97,11 @@ try {
         & $Wails build -s -skipbindings -nosyncgomod -clean -platform windows/amd64
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path $builtExe)) { throw '标准版 64 位构建失败' }
     } finally { Pop-Location }
-    Copy-Item $builtExe (Join-Path $dist 'juhepansou.exe') -Force
+    Copy-Item $builtExe (Join-Path $dist 'qidianpansou.exe') -Force
     $stdStage = Join-Path $stageRoot 'std-64'
     New-Item -ItemType Directory -Force -Path $stdStage | Out-Null
-    Copy-Item (Join-Path $dist 'juhepansou.exe') (Join-Path $stdStage 'juhepansou.exe') -Force
-    New-DesktopZip (Join-Path $stdStage 'juhepansou.exe') (Join-Path $dist 'juhepansou-desktop-windows-amd64.zip')
+    Copy-Item (Join-Path $dist 'qidianpansou.exe') (Join-Path $stdStage 'qidianpansou.exe') -Force
+    New-DesktopZip (Join-Path $stdStage 'qidianpansou.exe') (Join-Path $dist 'qidianpansou-desktop-windows-amd64.zip')
 
     Write-Host "==> 构建标准版 Windows 32 位 v$Version"
     Push-Location $desktopDir
@@ -109,11 +109,11 @@ try {
         & $Wails build -s -skipbindings -nosyncgomod -clean -platform windows/386
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path $builtExe)) { throw '标准版 32 位构建失败' }
     } finally { Pop-Location }
-    Copy-Item $builtExe (Join-Path $dist 'juhepansou-386.exe') -Force
+    Copy-Item $builtExe (Join-Path $dist 'qidianpansou-386.exe') -Force
     $stdStage32 = Join-Path $stageRoot 'std-32'
     New-Item -ItemType Directory -Force -Path $stdStage32 | Out-Null
-    Copy-Item (Join-Path $dist 'juhepansou-386.exe') (Join-Path $stdStage32 'juhepansou-386.exe') -Force
-    New-DesktopZip (Join-Path $stdStage32 'juhepansou-386.exe') (Join-Path $dist 'juhepansou-desktop-windows-386.zip')
+    Copy-Item (Join-Path $dist 'qidianpansou-386.exe') (Join-Path $stdStage32 'qidianpansou-386.exe') -Force
+    New-DesktopZip (Join-Path $stdStage32 'qidianpansou-386.exe') (Join-Path $dist 'qidianpansou-desktop-windows-386.zip')
 
     foreach ($arch in @(
             @{ Name = '64bit'; WailsArch = 'amd64' },
@@ -127,14 +127,14 @@ try {
             if ($LASTEXITCODE -ne 0 -or -not (Test-Path $builtExe)) { throw "fixed 版 $($arch.Name) 构建失败" }
         } finally { Pop-Location }
 
-        $baseName = "juhepansou-v$Version-fixed-windows-$($arch.Name)"
+        $baseName = "qidianpansou-v$Version-fixed-windows-$($arch.Name)"
         $exeOut = Join-Path $dist ($baseName + '.exe')
         Copy-Item $builtExe $exeOut -Force
         $pkgDir = Join-Path $stageRoot $baseName
         New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
         Copy-Item $exeOut (Join-Path $pkgDir ($baseName + '.exe')) -Force
         $readme = @"
-聚合网盘搜索 v$Version fixed（Windows）
+起点聚合网盘搜索 v$Version fixed（Windows）
 
 版本说明：
 - 版本号：$Version fixed（与 $Version 标准版同版本号）
@@ -143,10 +143,10 @@ try {
 - 适合希望使用固定搜索源、不自动检查更新的用户
 
 使用方法：
-1. 64 位 Windows 请运行 juhepansou-v$Version-fixed-windows-64bit.exe
-2. 32 位 Windows 请运行 juhepansou-v$Version-fixed-windows-32bit.exe
+1. 64 位 Windows 请运行 qidianpansou-v$Version-fixed-windows-64bit.exe
+2. 32 位 Windows 请运行 qidianpansou-v$Version-fixed-windows-32bit.exe
 3. 免安装，双击即可使用；首次运行如遇 SmartScreen 提示，点击“更多信息 → 仍要运行”
-4. 数据保存在 %APPDATA%\JuhePanSearch
+4. 数据保存在 %APPDATA%\QidianPanSearch
 "@
         Write-Utf8NoBom (Join-Path $pkgDir '使用说明.txt') $readme
         New-DesktopZip $pkgDir (Join-Path $dist ($baseName + '.zip'))
@@ -158,7 +158,7 @@ try {
 }
 
 Write-Host "==> v$Version Windows 构建完成："
-Get-ChildItem $dist -File | Where-Object { $_.Name -match 'juhepansou.*(\.exe|\.zip)$' } | Sort-Object Name | ForEach-Object {
+Get-ChildItem $dist -File | Where-Object { $_.Name -match 'qidianpansou.*(\.exe|\.zip)$' } | Sort-Object Name | ForEach-Object {
     $hash = (Get-FileHash -Algorithm SHA256 -Path $_.FullName).Hash.ToLower()
     "{0}  {1}  {2}" -f $_.Name, $_.Length, $hash
 }

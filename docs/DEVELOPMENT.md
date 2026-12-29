@@ -1,4 +1,4 @@
-# 聚合网盘搜索 · 开发文档
+# 起点聚合网盘搜索（Qidian PanSearch）· 开发文档
 
 > 适合想了解代码结构、自行构建或参与维护的开发者。
 > 用户使用与部署请先看 `README.md`。
@@ -7,7 +7,7 @@
 
 ## 1. 项目简介
 
-聚合网盘搜索是一个可自建的多网盘聚合搜索服务：Go 单二进制内嵌 Vue 3 前端，对外提供 Web 界面、REST API、OpenAPI 与 MCP 接口。同一套后端和前端同时打包为 Windows / macOS 桌面应用（Wails v2）与飞牛 fnOS 原生应用包。
+起点聚合网盘搜索是一个可自建的多网盘聚合搜索服务：Go 单二进制内嵌 Vue 3 前端，对外提供 Web 界面、REST API、OpenAPI 与 MCP 接口。同一套后端和前端同时打包为 Windows / macOS 桌面应用（Wails v2）与飞牛 fnOS 原生应用包。
 
 设计原则：
 
@@ -90,8 +90,8 @@ api.Server ─► aggregator ─► internal/source 下的各搜索适配器（�
 |---|---|---|
 | `HOST` | `0.0.0.0` | 监听地址 |
 | `PORT` | `8080` | 监听端口 |
-| `DATA_DIR` | `./data`（桌面版默认 `os.UserConfigDir()/JuhePanSearch`） | 数据根目录（SQLite、初始密码、桌面日志与缓存） |
-| `DB_PATH` | `<DATA_DIR>/juhe.db` | SQLite 文件路径 |
+| `DATA_DIR` | `./data`（桌面版默认 `os.UserConfigDir()/QidianPanSearch`） | 数据根目录（SQLite、初始密码、桌面日志与缓存） |
+| `DB_PATH` | `<DATA_DIR>/qidian.db` | SQLite 文件路径 |
 | `CACHE_DIR` | `<DATA_DIR>/cache` | 兼容保留目录 |
 | `API_KEY` | 空 | 固定/覆盖一个默认 API Key（留空自动生成） |
 | `PROXY_URL` | 空 | 全局出口代理；回退顺序 `PROXY_URL → SOCKS5_PROXY → HTTP_PROXY` |
@@ -100,8 +100,8 @@ api.Server ─► aggregator ─► internal/source 下的各搜索适配器（�
 | `CORS_ORIGINS` | `*` | 允许的跨域来源 |
 | `TRUST_PROXY` | `false` | 位于可信反向代理之后时设为 `true`，用于识别真实客户端 IP（X-Forwarded-For）与 HTTPS（X-Forwarded-Proto） |
 | `LOG_LEVEL` | `info` | 日志级别 |
-| `JUHE_EDITION` | 空（Linux 构建/安装为 `linux`，Docker 镜像为 `docker`） | 更新通道与安装包选择；桌面端由程序自动传入 `windows` / `macos` |
-| `JUHE_STAGED_UPDATE` | 空 | 设为 `1` 时允许 Linux/Docker 从 `<DATA_DIR>/bin/juhe-pan-search` 启动升级暂存的新版本 |
+| `QIDIAN_EDITION` | 空（Linux 构建/安装为 `linux`，Docker 镜像为 `docker`） | 更新通道与安装包选择；桌面端由程序自动传入 `windows` / `macos` |
+| `QIDIAN_STAGED_UPDATE` | 空 | 设为 `1` 时允许 Linux/Docker 从 `<DATA_DIR>/bin/qidianpansou` 启动升级暂存的新版本 |
 
 Docker 构建参数（`deploy/Dockerfile`）：`REGISTRY`（基础镜像前缀）、`APK_MIRROR`（Alpine 源）、`GOPROXY`。
 
@@ -189,7 +189,7 @@ POST       /api/console/update/apply            # 下载校验并安装更新（
 
 完整的参数与响应结构见 `GET /openapi.json`。
 
-鉴权策略补充：`cmd/server/main.go` 默认 `defaultAdminPassword = "false"`，飞牛 FPK 构建时通过 `-ldflags "-X main.defaultAdminPassword=true"` 打开强制密码；`appcore.Open` 在强制模式下生成初始密码并写 `initial_password.txt`，在非飞牛端则从不自动设密，且会把 1.0.x 遗留的自动初始密码（存在 `initial_password.txt`）自动清理为免密，用户自行修改过的密码则保留。桌面端鉴权补充：桌面模式（`appcore.Options{DesktopAuth: true}`）下 `/api/auth/status` 返回 `desktop: true`，默认 `admin_password_enabled: false`（免密）；如用户手动启用密码，`/api/auth/login` 除设置会话 Cookie 外额外返回 `desktop_token`，后续请求可用 `X-Juhe-Desktop-Session` 请求头携带该令牌。该请求头仅在桌面端启用时被接受，普通服务端部署不会识别它；桌面端 CORS 仅允许 Wails WebView 来源（`http://wails.localhost`、`https://wails.localhost`、`wails://wails`），其他网页 Origin 的跨源请求与写操作均被拒绝。
+鉴权策略补充：`cmd/server/main.go` 默认 `defaultAdminPassword = "false"`，飞牛 FPK 构建时通过 `-ldflags "-X main.defaultAdminPassword=true"` 打开强制密码；`appcore.Open` 在强制模式下生成初始密码并写 `initial_password.txt`，在非飞牛端则从不自动设密，且会把 1.0.x 遗留的自动初始密码（存在 `initial_password.txt`）自动清理为免密，用户自行修改过的密码则保留。桌面端鉴权补充：桌面模式（`appcore.Options{DesktopAuth: true}`）下 `/api/auth/status` 返回 `desktop: true`，默认 `admin_password_enabled: false`（免密）；如用户手动启用密码，`/api/auth/login` 除设置会话 Cookie 外额外返回 `desktop_token`，后续请求可用 `X-Qidian-Desktop-Session` 请求头携带该令牌。该请求头仅在桌面端启用时被接受，普通服务端部署不会识别它；桌面端 CORS 仅允许 Wails WebView 来源（`http://wails.localhost`、`https://wails.localhost`、`wails://wails`），其他网页 Origin 的跨源请求与写操作均被拒绝。
 
 ---
 
@@ -225,7 +225,7 @@ web/src/
 
 ```bash
 cd web && npm install && npm run build && cd ..
-go build -o bin/juhe-pan-search ./cmd/server
+go build -o bin/qidianpansou ./cmd/server
 go test ./...
 ```
 
@@ -234,36 +234,36 @@ go test ./...
 直接使用预构建多架构镜像（推送到 `main` 或 `v*` 标签时由 `.github/workflows/docker-image.yml` 自动构建）：
 
 ```bash
-docker compose up -d        # 拉取 ghcr.io/kaixin88/juhepansou:latest
+docker compose up -d        # 拉取 ghcr.io/kaixin88/qidianpansou:latest
 ```
 
 本地从源码构建镜像：
 
 ```bash
-docker build -f deploy/Dockerfile -t juhe-pan-search:local .
+docker build -f deploy/Dockerfile -t qidianpansou:local .
 ```
 
 或指定版本标签启动：
 
 ```bash
-IMAGE_TAG=1.2.0 docker compose up -d
+IMAGE_TAG=1.3.0 docker compose up -d
 ```
 
 多架构构建（本地已安装 buildx 时）：
 
 ```bash
-docker buildx build --platform linux/amd64,linux/arm64 -f deploy/Dockerfile -t juhe-pan-search:latest .
+docker buildx build --platform linux/amd64,linux/arm64 -f deploy/Dockerfile -t qidianpansou:latest .
 ```
 
 ### 一键安装脚本（install.sh）
 
 `install.sh` 支持三种模式：
 
-- `sudo bash install.sh`：Linux 原生安装（systemd），自动识别 `x86_64` / `aarch64`，从 GitHub Releases 下载 `juhe-pan-search-linux-<arch>` 到 `/opt/juhe-pan-search`，数据目录 `/var/lib/juhe-pan-search`，服务名 `juhe-pan-search`；
+- `sudo bash install.sh`：Linux 原生安装（systemd），自动识别 `x86_64` / `aarch64`，从 GitHub Releases 下载 `qidianpansou-linux-<arch>` 到 `/opt/qidianpansou`，数据目录 `/var/lib/qidianpansou`，服务名 `qidianpansou`；
 - `sudo bash install.sh docker`：下载根目录 `docker-compose.yml` 并用 Docker Compose 启动；
 - `sudo bash install.sh uninstall`：卸载原生程序与 systemd 服务，保留数据目录。
 
-升级支持：安装成功后写入 `${INSTALL_DIR}/run.sh`（优先执行 `${DATA_DIR}/bin/juhe-pan-search`，否则执行 `${INSTALL_DIR}/juhe-pan-search`），systemd 设置 `JUHE_EDITION=linux`、`JUHE_STAGED_UPDATE=1` 与 `Restart=always`。应用内升级时 `internal/updater` 将新二进制原子写入 `${DATA_DIR}/bin/juhe-pan-search` 与 `VERSION` 后退出，systemd 自动拉起即完成切换。Docker 镜像通过 `deploy/entrypoint.sh` 比较镜像内 `/app/VERSION` 与持久卷 `$DATA_DIR/bin/VERSION`，仅当暂存版本更新时使用暂存二进制，重新拉取新镜像则镜像版本优先。
+升级支持：安装成功后写入 `${INSTALL_DIR}/run.sh`（优先执行 `${DATA_DIR}/bin/qidianpansou`，否则执行 `${INSTALL_DIR}/qidianpansou`），systemd 设置 `QIDIAN_EDITION=linux`、`QIDIAN_STAGED_UPDATE=1` 与 `Restart=always`。应用内升级时 `internal/updater` 将新二进制原子写入 `${DATA_DIR}/bin/qidianpansou` 与 `VERSION` 后退出，systemd 自动拉起即完成切换。Docker 镜像通过 `deploy/entrypoint.sh` 比较镜像内 `/app/VERSION` 与持久卷 `$DATA_DIR/bin/VERSION`，仅当暂存版本更新时使用暂存二进制，重新拉取新镜像则镜像版本优先。
 
 支持环境变量 `PORT`、`VERSION`、`DATA_DIR`、`INSTALL_DIR`、`COMPOSE_DIR`。修改时注意保持 LF 换行，并同步更新 README 中的默认路径与端口。
 
@@ -272,14 +272,14 @@ docker buildx build --platform linux/amd64,linux/arm64 -f deploy/Dockerfile -t j
 GitHub Releases 需要上传：
 
 - `JuhePanSearch.fpk`：飞牛 fnOS 签名应用包（版本号在 manifest 与 release tag 中）；
-- `juhe-pan-search-linux-amd64`、`juhe-pan-search-linux-arm64`：Linux 原生单文件程序；
-- `juhepansou-desktop-windows-amd64.zip`（内含 `juhepansou.exe`）与 `juhepansou.exe`：Windows 64 位桌面版；
-- `juhepansou-desktop-windows-386.zip`（内含 `juhepansou-386.exe`）与 `juhepansou-386.exe`：Windows 32 位桌面版；
-- fixed 版单独发布在 tag `fixed-v<版本>` 的 prerelease Release（标题 `聚合网盘搜索 v<版本> fixed`，与标准版同版本号；必须勾选 prerelease，避免抢占 `/releases/latest` 影响标准版更新检测）：`juhepansou-v<版本>-fixed-windows-64bit.exe/.zip`（64 位）、`juhepansou-v<版本>-fixed-windows-32bit.exe/.zip`（32 位），zip 内含同名目录、exe 和 `使用说明.txt`；
-- `juhepansou-desktop-macos-universal.zip`、`juhepansou-desktop-macos-universal.dmg`：macOS 通用版（Intel + Apple Silicon）；
+- `qidianpansou-linux-amd64`、`qidianpansou-linux-arm64`：Linux 原生单文件程序；
+- `qidianpansou-desktop-windows-amd64.zip`（内含 `qidianpansou.exe`）与 `qidianpansou.exe`：Windows 64 位桌面版；
+- `qidianpansou-desktop-windows-386.zip`（内含 `qidianpansou-386.exe`）与 `qidianpansou-386.exe`：Windows 32 位桌面版；
+- fixed 版单独发布在 tag `fixed-v<版本>` 的 prerelease Release（标题 `起点聚合网盘搜索 v<版本> fixed`，与标准版同版本号；必须勾选 prerelease，避免抢占 `/releases/latest` 影响标准版更新检测）：`qidianpansou-v<版本>-fixed-windows-64bit.exe/.zip`（64 位）、`qidianpansou-v<版本>-fixed-windows-32bit.exe/.zip`（32 位），zip 内含同名目录、exe 和 `使用说明.txt`；
+- `qidianpansou-desktop-macos-universal.zip`、`qidianpansou-desktop-macos-universal.dmg`：macOS 通用版（Intel + Apple Silicon）；
 - 源码压缩包由 GitHub 自动生成。
 
-Docker 镜像通过 GitHub Actions 使用 `GITHUB_TOKEN` 推送到 `ghcr.io/kaixin88/juhepansou`，标签包括 `latest`（main 分支）、版本 tag（如 `1.2.0` / `v1.2.0`）与 `sha-<短哈希>`。首次发布后需确认 GHCR 包可见性为 public，NAS 匿名拉取才可用。当前 1.2.0 发布的可拉取标签包括 `latest`、`1.2.0` 与 `v1.2.0`。
+Docker 镜像通过 GitHub Actions 使用 `GITHUB_TOKEN` 推送到 `ghcr.io/kaixin88/qidianpansou`，标签包括 `latest`（main 分支）、版本 tag（如 `1.3.0` / `v1.3.0`）与 `sha-<短哈希>`。首次发布后需确认 GHCR 包可见性为 public，NAS 匿名拉取才可用。当前 1.3.0 发布的可拉取标签包括 `latest`、`1.3.0` 与 `v1.3.0`。
 
 注意事项：
 
@@ -296,15 +296,15 @@ Docker 镜像通过 GitHub Actions 使用 `GITHUB_TOKEN` 推送到 `ghcr.io/kaix
 架构要点：
 
 - `main()` 在调用 `wails.Run` 前同步执行后端初始化：`appcore.Open(cfg, appcore.Options{DesktopAuth: true, Edition: runtime.GOOS, FixedEdition: fixedEdition})`；`-tags fixed` 构建时 `fixedEdition=true`，`appcore` 不创建更新服务，搜索源目录只应用内嵌 `catalog/sources.json` 的 10 个默认启用源且不发起任何云端检测，`/api/console/update*` 与 `/api/console/sources-config*` 返回 404，前端 `desktopInfo.edition="fixed"` 据此隐藏「搜索源与优先级」「版本更新」面板并在标题栏/侧栏显示 `fixed`；标准版保持全部在线功能；
-- Wails AssetServer 仅负责提供内嵌前端：`/` 与 `/index.html` 读取 `webui.Assets()` 的 index.html 并注入 `window.__JUHE_DESKTOP__={apiBase,version,dataDir,edition}`，其余静态资源请求转发给 `core.Server.Handler()`；
-- 前端 `web/src/api.ts` 在桌面模式下把所有 `/api/...` 请求发往注入的 `apiBase`（`credentials: 'omit'`）；若用户手动启用管理密码，登录后把 `desktop_token` 存入 `localStorage` 的 `juhe_desktop_session`，后续请求带 `X-Juhe-Desktop-Session` 头；`web/src/main.ts` 全局拦截 `http/https` 的 `<a href>`，改用系统默认浏览器打开；
+- Wails AssetServer 仅负责提供内嵌前端：`/` 与 `/index.html` 读取 `webui.Assets()` 的 index.html 并注入 `window.__QIDIAN_DESKTOP__={apiBase,version,dataDir,edition}`，其余静态资源请求转发给 `core.Server.Handler()`；
+- 前端 `web/src/api.ts` 在桌面模式下把所有 `/api/...` 请求发往注入的 `apiBase`（`credentials: 'omit'`）；若用户手动启用管理密码，登录后把 `desktop_token` 存入 `localStorage` 的 `qidian_desktop_session`，后续请求带 `X-Qidian-Desktop-Session` 头；`web/src/main.ts` 全局拦截 `http/https` 的 `<a href>`，改用系统默认浏览器打开；
 - 桌面模式下不显示 IPv6 公网监听设置卡片（`SourcesSettingsView.vue`）；
 - Wails 绑定了 `DesktopApp` 的三个方法：`GetVersion()`、`OpenDataDir()`、`OpenExternalURL(raw)`（仅允许 http/https）。
 
 数据目录：
 
-- Windows：`%APPDATA%\JuhePanSearch`（`juhe.db`、`desktop.log`；仅 1.0.x 自动设密遗留时有 `initial_password.txt`，升级后会自动清理为免密）
-- macOS：`~/Library/Application Support/JuhePanSearch`
+- Windows：`%APPDATA%\QidianPanSearch`（`qidian.db`、`desktop.log`；仅 1.0.x 自动设密遗留时有 `initial_password.txt`，升级后会自动清理为免密）
+- macOS：`~/Library/Application Support/QidianPanSearch`
 - 仍可用 `DATA_DIR` / `DB_PATH` / `CACHE_DIR` 环境变量覆盖，日志位于 `<DATA_DIR>/desktop.log`。
 
 构建命令（先构建前端，产物输出到 `internal/webui/dist`）：
@@ -314,7 +314,7 @@ cd web && npm ci && npm run build && cd ..
 go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.6
 cd desktop
 
-# Windows x64 与 32 位（产物 desktop/build/bin/juhepansou.exe，依赖系统 WebView2）
+# Windows x64 与 32 位（产物 desktop/build/bin/qidianpansou.exe，依赖系统 WebView2）
 wails build -s -skipbindings -nosyncgomod -clean -platform windows/amd64
 wails build -s -skipbindings -nosyncgomod -clean -platform windows/386
 
@@ -325,17 +325,17 @@ wails build -s -skipbindings -nosyncgomod -clean -tags fixed -platform windows/3
 # 一键构建标准版 + fixed 版全部 Windows 64/32 安装包并输出到 dist/
 pwsh -File scripts/build-windows.ps1
 
-# macOS 通用版（Intel + Apple Silicon，需在 macOS 上构建，产物 desktop/build/bin/juhepansou.app）
+# macOS 通用版（Intel + Apple Silicon，需在 macOS 上构建，产物 desktop/build/bin/qidianpansou.app）
 wails build -s -skipbindings -nosyncgomod -clean -platform darwin/universal
 ```
 
 配置与打包细节：
 
-- 版本号：`internal/version/version.go` 是所有版本与 fixed 版的唯一版本源，`scripts/build-windows.ps1` 会据此同步 `desktop/wails.json` 的 `info.productVersion` 与 `desktop/build/windows/info.json` 的版本资源；构建 fixed 包时脚本会临时把产品名/文件描述写成 `聚合网盘搜索 fixed` / `聚合网盘搜索 v<版本> fixed`，构建结束后恢复标准版元数据；
+- 版本号：`internal/version/version.go` 是所有版本与 fixed 版的唯一版本源，`scripts/build-windows.ps1` 会据此同步 `desktop/wails.json` 的 `info.productVersion` 与 `desktop/build/windows/info.json` 的版本资源；构建 fixed 包时脚本会临时把产品名/文件描述写成 `起点聚合网盘搜索 fixed` / `起点聚合网盘搜索 v<版本> fixed`，构建结束后恢复标准版元数据；
 - 图标：`desktop/build/appicon.png`（1024×1024）是唯一图标源，Wails 构建 Windows 时生成 `desktop/build/windows/icon.ico`，构建 macOS 时生成 `Contents/Resources/iconfile.icns`；
-- macOS：`desktop/build/darwin/Info.plist` 的 bundle id 为 `cn.kaixin88.juhepansou`，已配置 `NSAppTransportSecurity` 允许访问本机回环 HTTP 服务；未签名/未公证，发布包做 ad-hoc 签名（`codesign --force --deep --sign -`）；
+- macOS：`desktop/build/darwin/Info.plist` 的 bundle id 为 `cn.kaixin88.qidianpansou`，已配置 `NSAppTransportSecurity` 允许访问本机回环 HTTP 服务；未签名/未公证，发布包做 ad-hoc 签名（`codesign --force --deep --sign -`）；
 - Windows：`desktop/build/windows/info.json` 使用字面量 `0409` 语言版本资源；`desktop/build/bin/` 与 `desktop/*-res.syso` 已在 `.gitignore` 中忽略，不要提交构建产物；
-- CI：`.github/workflows/desktop.yml` 在 push、PR 与 `v*` 标签时分别在 `windows-latest`（amd64 + 386 矩阵）与 `macos-latest` 构建，Windows 产物为 `juhepansou-desktop-windows-amd64.zip`（内含 `juhepansou.exe`）与 `juhepansou-desktop-windows-386.zip`（内含 `juhepansou-386.exe`），macOS 产物为 `juhepansou-desktop-macos-universal.zip` / `.dmg`，并作为 Actions Artifacts 上传；macOS 任务会校验 `lipo -archs` 同时包含 `x86_64` 与 `arm64` 并验证 ad-hoc 签名。发布时必须把 Windows 32 位与 64 位资产都上传到 GitHub Release，更新器按 `runtime.GOARCH` 分别选择 `juhepansou.exe` / `juhepansou-386.exe`。
+- CI：`.github/workflows/desktop.yml` 在 push、PR 与 `v*` 标签时分别在 `windows-latest`（amd64 + 386 矩阵）与 `macos-latest` 构建，Windows 产物为 `qidianpansou-desktop-windows-amd64.zip`（内含 `qidianpansou.exe`）与 `qidianpansou-desktop-windows-386.zip`（内含 `qidianpansou-386.exe`），macOS 产物为 `qidianpansou-desktop-macos-universal.zip` / `.dmg`，并作为 Actions Artifacts 上传；macOS 任务会校验 `lipo -archs` 同时包含 `x86_64` 与 `arm64` 并验证 ad-hoc 签名。发布时必须把 Windows 32 位与 64 位资产都上传到 GitHub Release，更新器按 `runtime.GOARCH` 分别选择 `qidianpansou.exe` / `qidianpansou-386.exe`。
 
 ### 飞牛 fnOS（FPK）
 
@@ -349,13 +349,13 @@ fnos/
    ├─ ICON.PNG / ICON_256.PNG    # 应用中心图标
    ├─ app/ui/config              # 桌面入口（type=url, http, port=8520, allUsers）
    ├─ app/ui/images/             # 入口图标 icon_64.png / icon_256.png
-   ├─ config/privilege           # 运行用户 juhepansou（run-as: package）
+   ├─ config/privilege           # 运行用户 juhepansou（run-as: package，飞牛包沿用旧名）
    ├─ config/resource            # {}
    ├─ cmd/                       # main / install_* / upgrade_* / uninstall_* / config_*
    └─ wizard/                     # 空（无安装向导）
 ```
 
-- 构建：`pwsh -File fnos/build.ps1`，签名材料目录用 `FNOS_SIGN_DIR` 或 `-SignDir` 指定（内含 `fnpack.exe`、`developer.key`、`developer.crt`），产物输出到 `dist/JuhePanSearch.fpk`；-NoSign 仅用于本地调试。脚本交叉编译 FPK 内二进制时传入 `-ldflags "-s -w -X main.defaultAdminPassword=true"` 以启用飞牛强制管理密码，同时输出到 `dist/juhe-pan-search-linux-{amd64,arm64}` 的独立 Linux 二进制**不带**该标记（默认免密）。签名材料不进入仓库、暂存目录和产物（脚本会校验包内无 `*.key`、签名包含 `META-INF/*`）。
+- 构建：`pwsh -File fnos/build.ps1`，签名材料目录用 `FNOS_SIGN_DIR` 或 `-SignDir` 指定（内含 `fnpack.exe`、`developer.key`、`developer.crt`），产物输出到 `dist/JuhePanSearch.fpk`（飞牛端沿用 `JuhePanSearch` /「聚合网盘搜索」，不带「起点」）；-NoSign 仅用于本地调试。脚本交叉编译 FPK 内二进制时传入 `-ldflags "-s -w -X main.defaultAdminPassword=true"` 以启用飞牛强制管理密码，同时输出到 `dist/qidianpansou-linux-{amd64,arm64}` 的独立 Linux 二进制**不带**该标记（默认免密）。签名材料不进入仓库、暂存目录和产物（脚本会校验包内无 `*.key`、签名包含 `META-INF/*`）。
 - 运行：`cmd/main` 以 `HOST=0.0.0.0 PORT=${TRIM_SERVICE_PORT:-8520}` 启动 `bin/juhe-pan-search-linux-<arch>`，数据在 `${TRIM_PKGVAR}/data`（`juhe.db`）、日志 `${TRIM_PKGVAR}/server.log`（≥5MB 滚动 `.1`）、`umask 077`。
 - 升级：`upgrade_init` 停进程并把数据库备份到 `${TRIM_PKGVAR}/backup`（`sqlite3` 可用时 `.backup` 为 `juhe.db.<旧版本>.bak`，否则整目录复制到 `backup/<旧版本>/`）；数据库结构迁移由程序启动时幂等完成。
 - 卸载：`uninstall_init` 仅停进程，保留 `${TRIM_PKGVAR}` 下的数据。

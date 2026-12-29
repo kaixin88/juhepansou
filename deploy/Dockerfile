@@ -4,7 +4,7 @@
 # 可选构建参数（国内网络可直接使用镜像加速前缀与 APK 镜像）：
 #   docker build --build-arg REGISTRY=docker.fnnas.com/library/ \
 #                --build-arg APK_MIRROR=mirrors.aliyun.com \
-#                -f deploy/Dockerfile -t juhe-pan-search:latest .
+#                -f deploy/Dockerfile -t qidianpansou:latest .
 
 ARG REGISTRY=docker.io/library/
 ARG NODE_IMAGE=node:22-alpine
@@ -44,12 +44,12 @@ COPY catalog/ ./catalog/
 COPY --from=web-builder /src/internal/webui/dist ./internal/webui/dist
 
 RUN GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
-    go build -trimpath -ldflags="-s -w" -o /out/juhe-pan-search ./cmd/server
+    go build -trimpath -ldflags="-s -w" -o /out/qidianpansou ./cmd/server
 
 # ---- Stage 3: Minimal runtime image ----
 FROM ${REGISTRY}alpine:${ALPINE_VERSION}
 ARG APK_MIRROR=""
-ARG APP_VERSION=1.2.0
+ARG APP_VERSION=1.3.0
 RUN if [ -n "${APK_MIRROR}" ]; then sed -i "s#https://dl-cdn.alpinelinux.org#http://${APK_MIRROR}#g" /etc/apk/repositories; fi \
     && apk add --no-cache ca-certificates tzdata su-exec sqlite \
     && addgroup -S -g 101 app && adduser -S -D -H -u 100 -G app app \
@@ -57,7 +57,7 @@ RUN if [ -n "${APK_MIRROR}" ]; then sed -i "s#https://dl-cdn.alpinelinux.org#htt
     && chown -R app:app /app
 
 WORKDIR /app
-COPY --from=go-builder /out/juhe-pan-search /app/juhe-pan-search
+COPY --from=go-builder /out/qidianpansou /app/qidianpansou
 COPY deploy/entrypoint.sh /app/entrypoint.sh
 RUN echo "${APP_VERSION}" > /app/VERSION \
     && chmod +x /app/entrypoint.sh && chown app:app /app/entrypoint.sh /app/VERSION
@@ -66,10 +66,10 @@ ENV HOST=0.0.0.0 \
     PORT=8080 \
     DATA_DIR=/app/data \
     CACHE_DIR=/app/data/cache \
-    DB_PATH=/app/data/juhe.db \
+    DB_PATH=/app/data/qidian.db \
     TZ=Asia/Shanghai \
-    JUHE_EDITION=docker \
-    JUHE_STAGED_UPDATE=1
+    QIDIAN_EDITION=docker \
+    QIDIAN_STAGED_UPDATE=1
 
 VOLUME ["/app/data"]
 EXPOSE 8080

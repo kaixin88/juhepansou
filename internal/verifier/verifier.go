@@ -17,10 +17,10 @@ import (
 	"sync"
 	"time"
 
-	"juhe-pan-search/internal/model"
-	"juhe-pan-search/internal/netutil"
-	"juhe-pan-search/internal/source/pansou"
-	"juhe-pan-search/internal/store"
+	"github.com/kaixin88/qidianpansou/internal/model"
+	"github.com/kaixin88/qidianpansou/internal/netutil"
+	"github.com/kaixin88/qidianpansou/internal/source/pansou"
+	"github.com/kaixin88/qidianpansou/internal/store"
 )
 
 const (

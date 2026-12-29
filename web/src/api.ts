@@ -5,8 +5,8 @@ export class AuthRequiredError extends Error {
   }
 }
 
-const DESKTOP_TOKEN_KEY = 'juhe_desktop_session'
-const DESKTOP_HEADER = 'X-Juhe-Desktop-Session'
+const DESKTOP_TOKEN_KEY = 'qidian_desktop_session'
+const DESKTOP_HEADER = 'X-Qidian-Desktop-Session'
 
 export interface DesktopInfo {
   apiBase?: string
@@ -16,7 +16,7 @@ export interface DesktopInfo {
 }
 
 export function desktopInfo(): DesktopInfo | null {
-  const info = (window as any).__JUHE_DESKTOP__
+  const info = (window as any).__QIDIAN_DESKTOP__
   return info && typeof info === 'object' ? (info as DesktopInfo) : null
 }
 
