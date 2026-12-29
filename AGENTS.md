@@ -25,6 +25,7 @@ go test ./...
 - 更新检测与升级：`internal/updater` 支持 Windows/macOS 自动升级、Linux/Docker 持久化数据卷 `bin/` 暂存新程序并重启拉起，飞牛端禁用（由应用中心更新）；前端「设置」提供「搜索源与优先级」「版本更新」面板
 - Docker 镜像：`.github/workflows/docker-image.yml` 推送到 `ghcr.io/kaixin88/juhepansou`（linux/amd64 + linux/arm64）
 - Linux 发布资产：`juhe-pan-search-linux-amd64`、`juhe-pan-search-linux-arm64`
+- Windows 发布资产（每个版本都必须同时提供）：64 位 `juhepansou.exe` + `juhepansou-desktop-windows-amd64.zip`，32 位 `juhepansou-386.exe` + `juhepansou-desktop-windows-386.zip`；应用内更新按系统位数分别选择这两个 exe，工作流 `.github/workflows/desktop.yml` 已包含 `windows/amd64` 与 `windows/386` 矩阵
 - 飞牛应用包：Releases 中的 `JuhePanSearch.fpk`，打包脚本见 `fnos/build.ps1`（签名材料不入库）
 
 ## 开发约定

@@ -16,8 +16,20 @@ env:
 
 jobs:
   windows:
-    name: Windows desktop (x64)
+    name: Windows desktop (${{ matrix.arch }})
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            exe: juhepansou.exe
+            zip: juhepansou-desktop-windows-amd64.zip
+            artifact: desktop-windows-amd64
+          - arch: 386
+            exe: juhepansou-386.exe
+            zip: juhepansou-desktop-windows-386.zip
+            artifact: desktop-windows-386
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -47,23 +59,24 @@ jobs:
         shell: pwsh
         run: |
           $env:Path = "$(go env GOPATH)\bin;$env:Path"
-          wails build -s -skipbindings -nosyncgomod -clean -platform windows/amd64
+          wails build -s -skipbindings -nosyncgomod -clean -platform windows/${{ matrix.arch }}
 
       - name: Package Windows portable zip
         shell: pwsh
         run: |
-          $exe = 'desktop/build/bin/juhepansou.exe'
-          if (-not (Test-Path $exe)) { throw "Windows build output not found: $exe" }
-          Compress-Archive -Path $exe -DestinationPath 'juhepansou-desktop-windows-amd64.zip' -Force
-          Get-Item $exe, 'juhepansou-desktop-windows-amd64.zip' | Select-Object Name, Length
+          $src = 'desktop/build/bin/juhepansou.exe'
+          if (-not (Test-Path $src)) { throw "Windows build output not found: $src" }
+          Copy-Item $src '${{ matrix.exe }}' -Force
+          Compress-Archive -Path '${{ matrix.exe }}' -DestinationPath '${{ matrix.zip }}' -Force
+          Get-Item '${{ matrix.exe }}', '${{ matrix.zip }}' | Select-Object Name, Length
 
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: desktop-windows-amd64
+          name: ${{ matrix.artifact }}
           path: |
-            juhepansou-desktop-windows-amd64.zip
-            desktop/build/bin/juhepansou.exe
+            ${{ matrix.zip }}
+            ${{ matrix.exe }}
           if-no-files-found: error
 
   macos:

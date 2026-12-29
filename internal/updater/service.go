@@ -707,7 +707,14 @@ func selectAsset(rel Release, edition, arch string) *Asset {
 	var want string
 	switch edition {
 	case "windows":
-		want = "juhepansou.exe"
+		if arch == "" {
+			arch = runtime.GOARCH
+		}
+		if arch == "386" {
+			want = "juhepansou-386.exe"
+		} else {
+			want = "juhepansou.exe"
+		}
 	case "macos":
 		want = "juhepansou-desktop-macos-universal.zip"
 	case "linux", "docker":

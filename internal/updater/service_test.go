@@ -41,12 +41,16 @@ func TestCompareVersions(t *testing.T) {
 func TestSelectAssetByEdition(t *testing.T) {
 	rel := Release{Assets: []Asset{
 		{Name: "juhepansou.exe"},
+		{Name: "juhepansou-386.exe"},
 		{Name: "juhepansou-desktop-macos-universal.zip"},
 		{Name: "juhe-pan-search-linux-amd64"},
 		{Name: "juhe-pan-search-linux-arm64"},
 	}}
 	if a := selectAsset(rel, "windows", "amd64"); a == nil || a.Name != "juhepansou.exe" {
 		t.Fatalf("windows asset mismatch: %+v", a)
+	}
+	if a := selectAsset(rel, "windows", "386"); a == nil || a.Name != "juhepansou-386.exe" {
+		t.Fatalf("windows 386 asset mismatch: %+v", a)
 	}
 	if a := selectAsset(rel, "macos", "arm64"); a == nil || a.Name != "juhepansou-desktop-macos-universal.zip" {
 		t.Fatalf("macos asset mismatch: %+v", a)

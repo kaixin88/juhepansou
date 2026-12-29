@@ -273,7 +273,8 @@ GitHub Releases 需要上传：
 
 - `JuhePanSearch.fpk`：飞牛 fnOS 签名应用包（版本号在 manifest 与 release tag 中）；
 - `juhe-pan-search-linux-amd64`、`juhe-pan-search-linux-arm64`：Linux 原生单文件程序；
-- `juhepansou-desktop-windows-amd64.zip`（内含 `juhepansou.exe`）与 `juhepansou.exe`：Windows 桌面版；
+- `juhepansou-desktop-windows-amd64.zip`（内含 `juhepansou.exe`）与 `juhepansou.exe`：Windows 64 位桌面版；
+- `juhepansou-desktop-windows-386.zip`（内含 `juhepansou-386.exe`）与 `juhepansou-386.exe`：Windows 32 位桌面版；
 - `juhepansou-desktop-macos-universal.zip`、`juhepansou-desktop-macos-universal.dmg`：macOS 通用版（Intel + Apple Silicon）；
 - 源码压缩包由 GitHub 自动生成。
 
@@ -312,8 +313,9 @@ cd web && npm ci && npm run build && cd ..
 go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.6
 cd desktop
 
-# Windows x64（产物 desktop/build/bin/juhepansou.exe，约 18 MB，依赖系统 WebView2）
+# Windows x64 与 32 位（产物 desktop/build/bin/juhepansou.exe，依赖系统 WebView2）
 wails build -s -skipbindings -nosyncgomod -clean -platform windows/amd64
+wails build -s -skipbindings -nosyncgomod -clean -platform windows/386
 
 # macOS 通用版（Intel + Apple Silicon，需在 macOS 上构建，产物 desktop/build/bin/juhepansou.app）
 wails build -s -skipbindings -nosyncgomod -clean -platform darwin/universal
@@ -325,7 +327,7 @@ wails build -s -skipbindings -nosyncgomod -clean -platform darwin/universal
 - 图标：`desktop/build/appicon.png`（1024×1024）是唯一图标源，Wails 构建 Windows 时生成 `desktop/build/windows/icon.ico`，构建 macOS 时生成 `Contents/Resources/iconfile.icns`；
 - macOS：`desktop/build/darwin/Info.plist` 的 bundle id 为 `cn.kaixin88.juhepansou`，已配置 `NSAppTransportSecurity` 允许访问本机回环 HTTP 服务；未签名/未公证，发布包做 ad-hoc 签名（`codesign --force --deep --sign -`）；
 - Windows：`desktop/build/windows/info.json` 使用字面量 `0409` 语言版本资源；`desktop/build/bin/` 与 `desktop/*-res.syso` 已在 `.gitignore` 中忽略，不要提交构建产物；
-- CI：`.github/workflows/desktop.yml` 在 push、PR 与 `v*` 标签时分别在 `windows-latest` 与 `macos-latest` 构建，产物为 `juhepansou-desktop-windows-amd64.zip`（内含 exe）与 `juhepansou-desktop-macos-universal.zip` / `.dmg`，并作为 Actions Artifacts 上传；macOS 任务会校验 `lipo -archs` 同时包含 `x86_64` 与 `arm64` 并验证 ad-hoc 签名。
+- CI：`.github/workflows/desktop.yml` 在 push、PR 与 `v*` 标签时分别在 `windows-latest`（amd64 + 386 矩阵）与 `macos-latest` 构建，Windows 产物为 `juhepansou-desktop-windows-amd64.zip`（内含 `juhepansou.exe`）与 `juhepansou-desktop-windows-386.zip`（内含 `juhepansou-386.exe`），macOS 产物为 `juhepansou-desktop-macos-universal.zip` / `.dmg`，并作为 Actions Artifacts 上传；macOS 任务会校验 `lipo -archs` 同时包含 `x86_64` 与 `arm64` 并验证 ad-hoc 签名。发布时必须把 Windows 32 位与 64 位资产都上传到 GitHub Release，更新器按 `runtime.GOARCH` 分别选择 `juhepansou.exe` / `juhepansou-386.exe`。
 
 ### 飞牛 fnOS（FPK）
 

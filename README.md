@@ -15,7 +15,7 @@
   <img src="https://img.shields.io/badge/fnOS-1.2.0%2B-111111?style=flat-square" alt="fnOS">
   <img src="https://img.shields.io/badge/Docker-amd64%20%7C%20arm64-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker">
   <img src="https://img.shields.io/badge/Linux-systemd-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Linux">
-  <img src="https://img.shields.io/badge/Windows-10%2F11%20x64-0078D4?style=flat-square&logo=windows11&logoColor=white" alt="Windows">
+  <img src="https://img.shields.io/badge/Windows-10%2F11%20x64%20%7C%20x86-0078D4?style=flat-square&logo=windows11&logoColor=white" alt="Windows">
   <img src="https://img.shields.io/badge/macOS-Intel%20%7C%20Apple%20Silicon-000000?style=flat-square&logo=apple&logoColor=white" alt="macOS">
 </p>
 
@@ -67,7 +67,7 @@
 
 | 设备 / 系统 | 推荐一键安装方式 | 需不需要自己编译 |
 | --- | --- | --- |
-| **Windows 10/11（x64）** | 绿色版 `juhepansou.exe`，解压双击即用 | 不需要 |
+| **Windows 10/11（64 位 / 32 位）** | 绿色版，解压双击即用：64 位 `juhepansou.exe`，32 位 `juhepansou-386.exe` | 不需要 |
 | **macOS（Intel / Apple Silicon）** | 通用版 `juhepansou.app`（zip / dmg），拖入「应用程序」 | 不需要 |
 | **飞牛 fnOS 1.2.0+** | 原生应用包 `JuhePanSearch.fpk`，应用中心「手动安装」 | 不需要 |
 | **威联通 QTS / QuTS hero** | Container Station 粘贴 Compose，一键创建 | 不需要，自动拉取预构建镜像 |
@@ -84,14 +84,15 @@
 
 | 系统 | 发布文件 | 使用方式 |
 | --- | --- | --- |
-| **Windows 10/11（x64）** | `juhepansou-desktop-windows-amd64.zip`（内含 `juhepansou.exe`） | 解压后双击 `juhepansou.exe`，单文件约 18 MB，免安装 |
+| **Windows 10/11（64 位）** | `juhepansou-desktop-windows-amd64.zip`（内含 `juhepansou.exe`） | 解压后双击 `juhepansou.exe`，单文件约 18 MB，免安装 |
+| **Windows 10/11（32 位）** | `juhepansou-desktop-windows-386.zip`（内含 `juhepansou-386.exe`） | 解压后双击 `juhepansou-386.exe`，适用于 32 位 Windows 或老旧设备，免安装 |
 | **macOS（Intel / Apple Silicon 通用）** | `juhepansou-desktop-macos-universal.zip` 或 `.dmg` | 打开 dmg，把「聚合网盘搜索」拖进「应用程序」 |
 
 所有安装包都在 [Releases](https://github.com/kaixin88/juhepansou/releases) 页面下载。
 
 **Windows 使用说明**
 
-1. 解压压缩包，双击 `juhepansou.exe` 即可打开，不需要安装运行库、不需要管理员权限；
+1. 先确认系统位数：64 位 Windows 用 `juhepansou.exe`，32 位 Windows 用 `juhepansou-386.exe`；解压后双击即可打开，不需要安装运行库、不需要管理员权限；
 2. 程序依赖系统自带的 WebView2 Runtime（Windows 11 和大部分 Windows 10 已自带）。如果启动时提示缺少 WebView2，按弹窗提示安装 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) 后再打开；
 3. 首次运行如果出现 Windows SmartScreen 提示，点「更多信息 → 仍要运行」；
 4. 桌面版默认**无需管理密码**，启动后直接进入界面；数据保存在 `%APPDATA%\JuhePanSearch`。如担心他人使用你的电脑，可在「设置 → 管理密码」手动设置密码，也可随时关闭；
@@ -458,15 +459,16 @@ cd ..
 # 安装与 CI 一致的 Wails CLI
 go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.6
 
-# Windows（x64）
+# Windows（64 位与 32 位）
 cd desktop
 wails build -s -skipbindings -nosyncgomod -clean -platform windows/amd64
+wails build -s -skipbindings -nosyncgomod -clean -platform windows/386
 
 # macOS（Intel + Apple Silicon 通用，需在 macOS 上构建）
 wails build -s -skipbindings -nosyncgomod -clean -platform darwin/universal
 ```
 
-产物位于 `desktop/build/bin/juhepansou.exe`（Windows）与 `desktop/build/bin/juhepansou.app`（macOS）。桌面版版本号定义在 `desktop/wails.json` 的 `info.productVersion` 与 `desktop/main.go` 的默认 `appVersion`，发版时需与其他渠道保持同一版本。GitHub Actions 工作流 [`.github/workflows/desktop.yml`](.github/workflows/desktop.yml) 会在 push、PR 和 `v*` 标签时自动构建 Windows zip、macOS zip 与 dmg（macOS 采用 ad-hoc 签名）。
+产物位于 `desktop/build/bin/juhepansou.exe`（Windows）与 `desktop/build/bin/juhepansou.app`（macOS）。Windows 64 位发布文件命名 `juhepansou.exe`，32 位命名 `juhepansou-386.exe`，应用内更新会按当前系统位数自动选择安装包。桌面版版本号定义在 `desktop/wails.json` 的 `info.productVersion` 与 `desktop/main.go` 的默认 `appVersion`，发版时需与其他渠道保持同一版本。GitHub Actions 工作流 [`.github/workflows/desktop.yml`](.github/workflows/desktop.yml) 会在 push、PR 和 `v*` 标签时自动构建 Windows（64 位与 32 位）zip、macOS zip 与 dmg（macOS 采用 ad-hoc 签名）。
 
 更详细的目录结构、接口约定、桌面端数据目录与飞牛 FPK 打包说明见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)；AI 助手接手说明见 [AGENTS.md](AGENTS.md)。
 
