@@ -16,7 +16,16 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-vue-next'
-import { apiFetch, AuthRequiredError } from './api'
+import {
+  apiFetch,
+  AuthRequiredError,
+  clearDesktopToken,
+  copyText,
+  desktopDataDir,
+  isDesktop,
+  openDesktopDataDir,
+  setDesktopToken,
+} from './api'
 import SearchView from './views/SearchView.vue'
 import SubscriptionsView from './views/SubscriptionsView.vue'
 import ApiKeysView from './views/ApiKeysView.vue'
@@ -36,6 +45,9 @@ const searchPrefill = ref('')
 const mobileSearchSeed = ref(0)
 const bookmarkSeed = ref(0)
 const subsSeed = ref(0)
+const desktopMode = ref(isDesktop())
+const desktopDataPath = ref(desktopDataDir())
+const dataPathCopied = ref(false)
 
 function goTab(tab: Tab) {
   activeTab.value = tab
@@ -54,9 +66,12 @@ function toggleTheme() {
 
 async function checkAuthAndUnread() {
   try {
-    const st = await apiFetch<{ admin_password_enabled: boolean; authenticated: boolean }>('/api/auth/status')
+    const st = await apiFetch<{ admin_password_enabled: boolean; authenticated: boolean; desktop?: boolean }>('/api/auth/status')
+    desktopMode.value = st.desktop === true || isDesktop()
+    if (desktopMode.value) desktopDataPath.value = desktopDataDir()
     authRequired.value = st.admin_password_enabled
     authenticated.value = st.authenticated
+    if (st.desktop && !st.authenticated) clearDesktopToken()
     if (st.admin_password_enabled && !st.authenticated) return
     const linksRes = await apiFetch<{ has_update_total?: number }>('/api/console/subscriptions/links')
     unreadCount.value = linksRes.has_update_total || 0
@@ -76,10 +91,11 @@ async function submitLogin() {
   }
   authLoading.value = true
   try {
-    await apiFetch('/api/auth/login', {
+    const res = await apiFetch<{ ok: boolean; desktop_token?: string }>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ password: passwordInput.value }),
     })
+    if (res?.desktop_token) setDesktopToken(res.desktop_token)
     passwordInput.value = ''
     authRequired.value = true
     authenticated.value = true
@@ -97,12 +113,21 @@ async function logout() {
   } catch {
     // ignore
   }
+  if (desktopMode.value) clearDesktopToken()
   authenticated.value = false
 }
 
 function handleAuthRequired() {
   authRequired.value = true
   authenticated.value = false
+}
+
+async function copyDesktopDataPath() {
+  const target = `${desktopDataPath.value}/initial_password.txt`
+  dataPathCopied.value = await copyText(target)
+  if (dataPathCopied.value) {
+    window.setTimeout(() => (dataPathCopied.value = false), 1800)
+  }
 }
 
 const navItems = computed(() => [
@@ -148,7 +173,15 @@ onMounted(() => {
           <Cloud class="h-5 w-5" />
         </div>
         <div class="min-w-0">
-          <div class="font-bold text-base tracking-tight leading-tight">聚合网盘搜索</div>
+          <div class="flex items-center gap-1.5">
+            <div class="font-bold text-base tracking-tight leading-tight">聚合网盘搜索</div>
+            <span
+              v-if="desktopMode"
+              class="shrink-0 text-[9px] font-semibold px-1.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 border border-indigo-500/20"
+            >
+              桌面版
+            </span>
+          </div>
           <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">多平台聚合 · 逐条检测 · 分享收藏</div>
         </div>
       </div>
@@ -258,7 +291,7 @@ onMounted(() => {
         <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
           <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 font-medium">
             <span class="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            服务运行中
+            {{ desktopMode ? '桌面版运行中' : '服务运行中' }}
           </span>
         </div>
       </header>
@@ -346,7 +379,22 @@ onMounted(() => {
             <span>{{ authLoading ? '验证中...' : '进入控制台' }}</span>
           </button>
         </form>
-        <div class="text-[11px] text-slate-400 dark:text-slate-500 flex items-start gap-1.5">
+        <div v-if="desktopMode" class="rounded-2xl bg-indigo-500/5 dark:bg-indigo-500/10 border border-indigo-500/15 p-3 space-y-2">
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+            首次启动时系统会生成初始管理密码，保存在数据目录的
+            <span class="font-semibold text-slate-700 dark:text-slate-200">initial_password.txt</span>
+            文件中；登录后请及时在「设置」中修改。
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" @click="copyDesktopDataPath" class="btn-secondary flex-1 justify-center px-2 py-1.5 text-[11px]">
+              {{ dataPathCopied ? '路径已复制' : '复制密码文件路径' }}
+            </button>
+            <button type="button" @click="openDesktopDataDir" class="btn-secondary flex-1 justify-center px-2 py-1.5 text-[11px]">
+              打开数据目录
+            </button>
+          </div>
+        </div>
+        <div v-else class="text-[11px] text-slate-400 dark:text-slate-500 flex items-start gap-1.5">
           <X class="h-3.5 w-3.5 shrink-0 mt-0.5" />
           <span>首次安装的初始密码见应用数据目录 initial_password.txt 或应用日志，登录后请在「设置」中修改。若遗忘管理密码，可在 NAS 上删除 data/juhe.db 的 settings 表中 admin_password_hash 记录并重启服务，系统会重新生成初始密码文件。</span>
         </div>

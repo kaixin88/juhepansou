@@ -5,13 +5,88 @@ export class AuthRequiredError extends Error {
   }
 }
 
+const DESKTOP_TOKEN_KEY = 'juhe_desktop_session'
+const DESKTOP_HEADER = 'X-Juhe-Desktop-Session'
+
+export interface DesktopInfo {
+  apiBase?: string
+  version?: string
+  dataDir?: string
+}
+
+export function desktopInfo(): DesktopInfo | null {
+  const info = (window as any).__JUHE_DESKTOP__
+  return info && typeof info === 'object' ? (info as DesktopInfo) : null
+}
+
+export function isDesktop(): boolean {
+  return !!(desktopInfo() && desktopInfo()?.apiBase)
+}
+
+export function desktopDataDir(): string {
+  return desktopInfo()?.dataDir || ''
+}
+
+function desktopURL(path: string): string {
+  const info = desktopInfo()
+  if (!info?.apiBase) return path
+  if (/^https?:\/\//i.test(path)) return path
+  return `${String(info.apiBase).replace(/\/$/, '')}${path}`
+}
+
+function readDesktopToken(): string {
+  try {
+    return localStorage.getItem(DESKTOP_TOKEN_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
+let desktopToken = readDesktopToken()
+
+export function setDesktopToken(token: string): void {
+  desktopToken = token || ''
+  try {
+    if (desktopToken) localStorage.setItem(DESKTOP_TOKEN_KEY, desktopToken)
+    else localStorage.removeItem(DESKTOP_TOKEN_KEY)
+  } catch {
+    // localStorage may be unavailable in hardened WebViews; keep in memory.
+  }
+}
+
+export function clearDesktopToken(): void {
+  setDesktopToken('')
+}
+
+export function openExternalURL(raw: string): void {
+  const target = (raw || '').trim()
+  if (!target) return
+  if (isDesktop()) {
+    const bridge = (window as any)?.go?.main?.DesktopApp?.OpenExternalURL
+    if (typeof bridge === 'function') {
+      Promise.resolve(bridge(target)).catch(() => window.open(target, '_blank', 'noopener,noreferrer'))
+      return
+    }
+  }
+  window.open(target, '_blank', 'noopener,noreferrer')
+}
+
+export function openDesktopDataDir(): void {
+  const bridge = (window as any)?.go?.main?.DesktopApp?.OpenDataDir
+  if (typeof bridge === 'function') {
+    Promise.resolve(bridge()).catch(() => {})
+  }
+}
+
 export async function apiFetch<T = any>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers || {})
   if (init?.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
-  const res = await fetch(path, {
-    credentials: 'same-origin',
+  if (desktopToken) headers.set(DESKTOP_HEADER, desktopToken)
+  const desktop = isDesktop()
+  const res = await fetch(desktopURL(path), {
+    credentials: desktop ? 'omit' : 'same-origin',
     ...init,
     headers,
   })
@@ -23,6 +98,7 @@ export async function apiFetch<T = any>(path: string, init?: RequestInit): Promi
       // ignore
     }
     if (data?.auth_required) {
+      if (desktop) clearDesktopToken()
       throw new AuthRequiredError(data.error || '需要管理密码登录')
     }
   }
@@ -51,9 +127,12 @@ export interface SSEHandlers {
 }
 
 export async function streamSearch(path: string, handlers: SSEHandlers): Promise<void> {
-  const res = await fetch(path, {
-    credentials: 'same-origin',
-    headers: { Accept: 'text/event-stream' },
+  const headers: Record<string, string> = { Accept: 'text/event-stream' }
+  if (desktopToken) headers[DESKTOP_HEADER] = desktopToken
+  const desktop = isDesktop()
+  const res = await fetch(desktopURL(path), {
+    credentials: desktop ? 'omit' : 'same-origin',
+    headers,
     signal: handlers.signal,
   })
   if (res.status === 401) {
@@ -64,6 +143,7 @@ export async function streamSearch(path: string, handlers: SSEHandlers): Promise
       // ignore
     }
     if (data?.auth_required) {
+      if (desktop) clearDesktopToken()
       throw new AuthRequiredError(data.error || '需要管理密码登录')
     }
   }
@@ -218,7 +298,7 @@ export function withPasscode(url: string, pwd?: string, platform?: string): stri
 export function openWithPasscode(url: string, pwd?: string, platform?: string): void {
   const target = withPasscode(url, pwd, platform)
   if (!target) return
-  window.open(target, '_blank', 'noopener,noreferrer')
+  openExternalURL(target)
   // Also put the code on the clipboard so sites that cannot prefill from the
   // URL never make the user type it manually.
   if (pwd) void copyText(pwd)

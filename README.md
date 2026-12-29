@@ -4,7 +4,7 @@
 
 <h1>聚合网盘搜索 · juhepansou</h1>
 
-<p><strong>装在 NAS 上的多网盘聚合搜索：一个搜索框，影视、学习课程、软件资料都能搜。</strong><br />
+<p><strong>装在 NAS 和电脑上的多网盘聚合搜索：一个搜索框，影视、学习课程、软件资料都能搜。</strong><br />
 影视剧、动漫综艺、考研考公、付费课程、电子书、软件工具、素材模板……输入关键词就能找，<br />
 只展示刚验证可用的链接，点开标题直达网盘并自动带入提取码。</p>
 
@@ -15,12 +15,15 @@
   <img src="https://img.shields.io/badge/fnOS-1.2.0%2B-111111?style=flat-square" alt="fnOS">
   <img src="https://img.shields.io/badge/Docker-amd64%20%7C%20arm64-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker">
   <img src="https://img.shields.io/badge/Linux-systemd-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Linux">
+  <img src="https://img.shields.io/badge/Windows-10%2F11%20x64-0078D4?style=flat-square&logo=windows11&logoColor=white" alt="Windows">
+  <img src="https://img.shields.io/badge/macOS-Intel%20%7C%20Apple%20Silicon-000000?style=flat-square&logo=apple&logoColor=white" alt="macOS">
 </p>
 
-<p><sub>支持安装：飞牛 fnOS 原生应用 · 威联通 Container Station · 绿联 Docker · 群晖 Container Manager · 任意 Linux 主机</sub></p>
+<p><sub>支持安装：Windows 桌面版 · macOS 桌面版 · 飞牛 fnOS 原生应用 · 威联通 Container Station · 绿联 Docker · 群晖 Container Manager · 任意 Linux 主机</sub></p>
 
 <p>
   <a href="#你能用它搜什么">能搜什么</a> ·
+  <a href="#windows--macos-桌面版">桌面版下载</a> ·
   <a href="#支持设备与一键安装">一键安装</a> ·
   <a href="#第一次打开">第一次打开</a> ·
   <a href="#界面预览">界面预览</a> ·
@@ -63,6 +66,8 @@
 
 | 设备 / 系统 | 推荐一键安装方式 | 需不需要自己编译 |
 | --- | --- | --- |
+| **Windows 10/11（x64）** | 绿色版 `juhepansou.exe`，解压双击即用 | 不需要 |
+| **macOS（Intel / Apple Silicon）** | 通用版 `juhepansou.app`（zip / dmg），拖入「应用程序」 | 不需要 |
 | **飞牛 fnOS 1.2.0+** | 原生应用包 `JuhePanSearch.fpk`，应用中心「手动安装」 | 不需要 |
 | **威联通 QTS / QuTS hero** | Container Station 粘贴 Compose，一键创建 | 不需要，自动拉取预构建镜像 |
 | **绿联 UGOS Pro** | Docker → 项目 → 粘贴 Compose，一键部署 | 不需要，自动拉取预构建镜像 |
@@ -70,7 +75,39 @@
 | **极空间 / TrueNAS / Unraid / OMV** | Docker Compose 新建项目，粘贴同一份 Compose | 不需要 |
 | **任意 Linux（amd64 / arm64）** | `install.sh` 一键安装为 systemd 服务 | 不需要 |
 
-**一句话选择：** 飞牛用户优先装原生 FPK；威联通、绿联、群晖等 NAS 用户直接复制 Compose 一键部署；Linux 服务器或虚拟机用一键脚本。
+**一句话选择：** 个人电脑装 Windows / macOS 桌面版；飞牛用户优先装原生 FPK；威联通、绿联、群晖等 NAS 用户直接复制 Compose 一键部署；Linux 服务器或虚拟机用一键脚本。
+
+### Windows / macOS 桌面版
+
+适合直接在自己的电脑上用：原生窗口、界面美观、无需浏览器、无需 Docker，下载解压就能运行。桌面版数据保存在本机，与 NAS / 服务器版本互不影响。
+
+| 系统 | 发布文件 | 使用方式 |
+| --- | --- | --- |
+| **Windows 10/11（x64）** | `juhepansou-desktop-windows-amd64.zip`（内含 `juhepansou.exe`） | 解压后双击 `juhepansou.exe`，单文件约 18 MB，免安装 |
+| **macOS（Intel / Apple Silicon 通用）** | `juhepansou-desktop-macos-universal.zip` 或 `.dmg` | 打开 dmg，把「聚合网盘搜索」拖进「应用程序」 |
+
+所有安装包都在 [Releases](https://github.com/kaixin88/juhepansou/releases) 页面下载。
+
+**Windows 使用说明**
+
+1. 解压压缩包，双击 `juhepansou.exe` 即可打开，不需要安装运行库、不需要管理员权限；
+2. 程序依赖系统自带的 WebView2 Runtime（Windows 11 和大部分 Windows 10 已自带）。如果启动时提示缺少 WebView2，按弹窗提示安装 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) 后再打开；
+3. 首次运行如果出现 Windows SmartScreen 提示，点「更多信息 → 仍要运行」；
+4. 首次启动会在数据目录 `%APPDATA%\JuhePanSearch` 生成初始管理密码文件 `initial_password.txt`。登录页可以直接点「复制密码文件路径」或「打开数据目录」拿到密码；
+5. 登录后到「设置」里修改管理密码，初始密码文件会自动删除。
+
+**macOS 使用说明**
+
+1. 下载 `.dmg`，双击打开后把「聚合网盘搜索」拖到「应用程序」；或者解压 `.zip` 后把 `juhepansou.app` 拖进去；
+2. 首次打开如果提示「无法验证开发者 / 已损坏」，这是因为应用没有 Apple 开发者签名与公证，请右键（或按住 Control 点击）应用图标，选择「打开 → 打开」；也可以到「系统设置 → 隐私与安全性」里点「仍要打开」；
+3. 如果仍然被拦截，可以在终端执行下面命令去掉隔离标记后再打开：
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/juhepansou.app
+   ```
+4. 首次启动的数据目录是 `~/Library/Application Support/JuhePanSearch`，初始密码在同目录的 `initial_password.txt`，登录页同样提供「复制密码文件路径」和「打开数据目录」按钮；
+5. 应用同时包含 Intel（x86_64）与 Apple Silicon（arm64）架构，会自动以原生架构运行。
+
+> 桌面版的后端服务只监听本机 `127.0.0.1` 的随机回环端口，不监听局域网或公网网卡；管理密码默认强制开启；桌面端不提供 IPv6 公网监听选项。若要在「API 与密钥」或 MCP 里接入桌面版本，地址填页面显示的 `http://127.0.0.1:<端口>`。
 
 ### 飞牛 fnOS 原生安装（推荐）
 
@@ -170,16 +207,18 @@ sudo bash /tmp/juhe-install.sh uninstall
 
 ## 第一次打开
 
-1. 浏览器访问你的地址，飞牛 FPK 默认是 `http://<NAS-IP>:8520/`，Docker 和 Linux 脚本默认是 `http://<NAS-IP>:8080/`。
-2. 用初始管理密码登录（见上面对应安装方式的密码文件位置），**登录后先在「设置」里修改管理密码**；修改成功后初始密码文件会自动删除。
+1. 打开应用：Windows / macOS 桌面版直接双击应用图标，会打开独立的桌面窗口，左下角品牌旁会显示「桌面版」标识；NAS / Linux 版在浏览器访问你的地址，飞牛 FPK 默认是 `http://<NAS-IP>:8520/`，Docker 和 Linux 脚本默认是 `http://<NAS-IP>:8080/`。
+2. 用初始管理密码登录（见上面对应安装方式的密码文件位置），**登录后先在「设置」里修改管理密码**；修改成功后初始密码文件会自动删除。桌面版初始密码文件位于 `%APPDATA%\JuhePanSearch\initial_password.txt`（Windows）或 `~/Library/Application Support/JuhePanSearch/initial_password.txt`（macOS），登录页的遮罩上可以直接点「复制密码文件路径」或「打开数据目录」。
 3. 在搜索框输入想找的内容，例如「两京十五日」「考研数学」「PS 教程」，结果会逐条检测，确认可用的链接逐行显示。
-4. 点击标题即可在新标签页打开网盘页面，提取码会自动带入并复制，再保存到自己的网盘。
+4. 点击标题即可打开网盘页面（桌面版会自动调用系统默认浏览器打开），提取码会自动带入并复制，再保存到自己的网盘。
 5. 看到有用的分享可以点收藏；也可以到「分享收藏」粘贴分享链接，之后有更新会提醒你。
-6. 想把这套搜索能力接到别的程序或 AI 客户端，在「API 与密钥」里复制密钥和示例即可。
+6. 想把这套搜索能力接到别的程序或 AI 客户端，在「API 与密钥」里复制密钥和示例即可；桌面版这里的接口地址是本机回环地址 `http://127.0.0.1:<端口>`。
 
 > 控制台**始终启用管理密码**：未登录时不能查看完整 API 密钥，也不能修改设置、收藏、订阅和管理密码。管理密码不能关闭。
 
 ## 界面预览
+
+桌面版与 Web 端使用同一套界面，桌面窗口打开后侧栏会显示「桌面版」标识。
 
 | 搜索首页 | 搜索结果 |
 | --- | --- |
@@ -191,7 +230,10 @@ sudo bash /tmp/juhe-install.sh uninstall
 
 ## 进阶使用：API 与 MCP
 
-登录后到「**API 与密钥**」查看或新建密钥（下面用 `ag_xxx` 代替你的真实密钥）。`/api/v1/*` 与 `/mcp` 始终要求 API Key，与管理密码无关。接口规范可直接访问 `http://<你的地址>:8080/openapi.json`。
+登录后到「**API 与密钥**」查看或新建密钥（下面用 `ag_xxx` 代替你的真实密钥）。`/api/v1/*` 与 `/mcp` 始终要求 API Key，与管理密码无关。
+
+- NAS / Linux 版：把示例中的 `http://<你的地址>:8080` 换成你的实际访问地址，接口规范见 `http://<你的地址>:8080/openapi.json`；
+- Windows / macOS 桌面版：在「API 与密钥」页面会直接显示本机接口地址 `http://127.0.0.1:<随机端口>`，接口仅本机可访问。
 
 ### REST API
 
@@ -230,7 +272,7 @@ curl -N -H "X-API-Key: ag_xxx" -H "Accept: text/event-stream" \
 | --- | --- | --- |
 | `HOST` | `0.0.0.0` | 监听地址（仅 IPv4；IPv6 默认关闭，可在 Web 界面「设置」中开启） |
 | `PORT` | `8080` | 监听端口 |
-| `DATA_DIR` | `./data` | 数据目录（数据库、初始密码文件、缓存） |
+| `DATA_DIR` | `./data`（桌面版默认为系统用户配置目录下的 `JuhePanSearch`） | 数据目录（数据库、初始密码文件、日志、缓存） |
 | `DB_PATH` | `<DATA_DIR>/juhe.db` | 数据库文件路径 |
 | `CACHE_DIR` | `<DATA_DIR>/cache` | 缓存目录（兼容保留） |
 | `API_KEY` | 空 | 可选固定一个访问密钥；留空会自动生成，登录后在页面查看 |
@@ -242,6 +284,8 @@ curl -N -H "X-API-Key: ag_xxx" -H "Accept: text/event-stream" \
 | `TZ` | `Asia/Shanghai` | 时区 |
 
 > 网络开关说明：默认只监听 IPv4 的 `0.0.0.0`。如需 IPv6 访问，登录后到「**设置 → 网络（可选）**」手动开启「允许 IPv6 访问」，页面会给出风险提示和二次确认；开启后立即生效，无需重启。
+>
+> 桌面版说明：Windows / macOS 桌面版固定只监听 `127.0.0.1` 的随机端口，不支持修改为局域网或公网监听，界面中也不显示 IPv6 开关；数据目录默认在 Windows 的 `%APPDATA%\JuhePanSearch` 和 macOS 的 `~/Library/Application Support/JuhePanSearch`，仍可用 `DATA_DIR`、`DB_PATH`、`CACHE_DIR` 环境变量覆盖，运行日志在数据目录的 `desktop.log`。
 
 ## 常见问题
 
@@ -263,13 +307,37 @@ sudo systemctl start juhe-pan-search
 sudo cat /var/lib/juhe-pan-search/initial_password.txt
 ```
 
-飞牛 FPK 的数据一般在 `/vol1/@appdata/JuhePanSearch/data/juhe.db`。Docker 部署可先停止容器，用 `docker compose run --rm --entrypoint sh juhe-pan-search -c "sqlite3 /app/data/juhe.db \"DELETE FROM settings WHERE key='admin_password_hash';\""` 执行，再启动容器并查看 `/app/data/initial_password.txt`。重启后不会恢复免密登录。
+飞牛 FPK 的数据一般在 `/vol1/@appdata/JuhePanSearch/data/juhe.db`。Docker 部署可先停止容器，用 `docker compose run --rm --entrypoint sh juhe-pan-search -c "sqlite3 /app/data/juhe.db \"DELETE FROM settings WHERE key='admin_password_hash';\""` 执行，再启动容器并查看 `/app/data/initial_password.txt`。Windows 桌面版的数据在 `%APPDATA%\JuhePanSearch\juhe.db`，macOS 桌面版在 `~/Library/Application Support/JuhePanSearch/juhe.db`，用任意 SQLite 工具执行同样的 SQL 后重启应用即可。重启后不会恢复免密登录。
 </details>
 
 <details>
 <summary><b>为什么首次启动要求登录？初始密码在哪？</b></summary>
 
-为了避免同一局域网里的其他设备在未授权的情况下读取 API 密钥或修改配置，服务首次启动会自动生成 12 位随机初始密码，并写入数据目录的 `initial_password.txt`（权限 600）。飞牛应用在 `/vol1/@appdata/JuhePanSearch/data/`，Docker Compose 在映射的 `data` 目录或容器内 `/app/data/`，Linux 脚本在 `/var/lib/juhe-pan-search/`。登录后请立即到「设置」修改，修改成功后该文件会自动删除。
+为了避免同一局域网里的其他设备在未授权的情况下读取 API 密钥或修改配置，服务首次启动会自动生成 12 位随机初始密码，并写入数据目录的 `initial_password.txt`（权限 600）。飞牛应用在 `/vol1/@appdata/JuhePanSearch/data/`，Docker Compose 在映射的 `data` 目录或容器内 `/app/data/`，Linux 脚本在 `/var/lib/juhe-pan-search/`；Windows 桌面版在 `%APPDATA%\JuhePanSearch\`，macOS 桌面版在 `~/Library/Application Support/JuhePanSearch/`。桌面版登录页可直接点「复制密码文件路径」或「打开数据目录」。登录后请立即到「设置」修改，修改成功后该文件会自动删除。
+</details>
+
+<details>
+<summary><b>Windows 桌面版提示缺少 WebView2，或者双击没反应？</b></summary>
+
+桌面版使用系统自带的 WebView2 运行时渲染界面，Windows 11 与大多数 Windows 10 已预装。如果启动时弹窗提示缺少 WebView2，请安装 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) 后再打开。首次运行如果被 SmartScreen 拦截，点「更多信息 → 仍要运行」；启动失败时详细日志在 `%APPDATA%\JuhePanSearch\desktop.log`。
+</details>
+
+<details>
+<summary><b>macOS 桌面版提示「无法验证开发者」「已损坏」或打不开？</b></summary>
+
+当前 macOS 包只做了 ad-hoc 签名，没有 Apple 开发者证书公证，系统首次会拦截。请右键（或按住 Control 点击）应用图标选择「打开 → 打开」，或到「系统设置 → 隐私与安全性」点「仍要打开」。如果仍提示已损坏，在终端执行：
+
+```bash
+xattr -dr com.apple.quarantine /Applications/juhepansou.app
+```
+
+然后再打开。应用是 Intel 与 Apple Silicon 通用版本；启动日志在 `~/Library/Application Support/JuhePanSearch/desktop.log`。
+</details>
+
+<details>
+<summary><b>桌面版为什么没有 IPv6 开关？接口地址是什么？</b></summary>
+
+桌面版的后端只监听本机回环地址 `127.0.0.1` 的随机端口，不暴露给局域网或公网，因此不需要也不提供 IPv6 公网监听选项。它的 API 地址会显示在「API 与密钥」页面（形如 `http://127.0.0.1:<端口>`），仅供本机上的其他程序或 AI 客户端调用。
 </details>
 
 <details>
@@ -291,13 +359,15 @@ sudo cat /var/lib/juhe-pan-search/initial_password.txt
 
 - 飞牛 FPK：下载新版 `.fpk`，在应用中心手动安装覆盖；数据目录与设置会保留；
 - Docker Compose：执行 `docker compose pull && docker compose up -d`；
-- Linux 原生：重新执行一键安装脚本即可，脚本会替换程序并重启服务。
+- Linux 原生：重新执行一键安装脚本即可，脚本会替换程序并重启服务；
+- Windows 桌面版：下载新版压缩包解压覆盖 `juhepansou.exe`，数据保存在 `%APPDATA%\JuhePanSearch` 不受影响；
+- macOS 桌面版：下载新版 `.dmg` 把应用拖入「应用程序」替换旧版，数据保存在 `~/Library/Application Support/JuhePanSearch` 不受影响。
 </details>
 
 <details>
 <summary><b>数据在哪里？怎么备份？</b></summary>
 
-所有数据都在数据目录的 `juhe.db`（以及 `initial_password.txt`）中，备份这个目录即可。项目不保存网盘账号、Cookie 或文件内容，所有保存/转存/下载都由你在网盘官方页面完成。
+所有数据都在数据目录的 `juhe.db`（以及 `initial_password.txt`）中，备份这个目录即可。Windows 桌面版在 `%APPDATA%\JuhePanSearch`，macOS 桌面版在 `~/Library/Application Support/JuhePanSearch`，其他安装方式见上面对应章节的默认值。项目不保存网盘账号、Cookie 或文件内容，所有保存/转存/下载都由你在网盘官方页面完成。
 </details>
 
 <details>
@@ -332,7 +402,31 @@ go test ./...
 docker build -f deploy/Dockerfile -t juhe-pan-search:local .
 ```
 
-更详细的目录结构、接口约定与飞牛 FPK 打包说明见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)；AI 助手接手说明见 [AGENTS.md](AGENTS.md)。
+### 构建桌面版
+
+桌面版基于 Wails v2，复用 `internal/appcore` 与内嵌的 `internal/webui` 前端。需要 Go 1.25+、Node.js 22+、Wails CLI v2.17.6，以及对应平台的 WebView 依赖（Windows 为 WebView2，macOS 使用系统 WebKit）。
+
+```bash
+# 先构建前端（输出到 internal/webui/dist）
+cd web
+npm ci
+npm run build
+cd ..
+
+# 安装与 CI 一致的 Wails CLI
+go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.6
+
+# Windows（x64）
+cd desktop
+wails build -s -skipbindings -nosyncgomod -clean -platform windows/amd64
+
+# macOS（Intel + Apple Silicon 通用，需在 macOS 上构建）
+wails build -s -skipbindings -nosyncgomod -clean -platform darwin/universal
+```
+
+产物位于 `desktop/build/bin/juhepansou.exe`（Windows）与 `desktop/build/bin/juhepansou.app`（macOS）。桌面版版本号定义在 `desktop/wails.json` 的 `info.productVersion` 与 `desktop/main.go` 的默认 `appVersion`，发版时需与其他渠道保持同一版本。GitHub Actions 工作流 [`.github/workflows/desktop.yml`](.github/workflows/desktop.yml) 会在 push、PR 和 `v*` 标签时自动构建 Windows zip、macOS zip 与 dmg（macOS 采用 ad-hoc 签名）。
+
+更详细的目录结构、接口约定、桌面端数据目录与飞牛 FPK 打包说明见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)；AI 助手接手说明见 [AGENTS.md](AGENTS.md)。
 
 ## 免责声明与许可
 

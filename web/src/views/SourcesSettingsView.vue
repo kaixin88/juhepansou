@@ -12,7 +12,7 @@ import {
   AlertTriangle,
   Sparkles,
 } from 'lucide-vue-next'
-import { apiFetch, AuthRequiredError } from '../api'
+import { apiFetch, AuthRequiredError, isDesktop } from '../api'
 import type { AppSettings } from '../types'
 
 const emit = defineEmits<{
@@ -32,6 +32,7 @@ function showToast(msg: string, isErr = false) {
 }
 
 const settings = ref<AppSettings | null>(null)
+const desktopMode = isDesktop()
 const savingSettings = ref(false)
 const newPassword = ref('')
 const confirmPassword = ref('')
@@ -192,7 +193,7 @@ onMounted(loadSettings)
             </label>
             <input v-model="settings.proxy_url" type="text" placeholder="留空则默认直连" class="input-base py-1.5 text-sm font-mono" />
           </div>
-          <div class="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 space-y-2">
+          <div v-if="!desktopMode" class="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 space-y-2">
             <label class="flex items-start justify-between gap-3 cursor-pointer">
               <div class="space-y-1">
                 <div class="text-sm font-medium flex items-center gap-1.5">

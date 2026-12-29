@@ -7,7 +7,7 @@
 
 ## 1. 项目简介
 
-聚合网盘搜索是一个可自建的多网盘聚合搜索服务：Go 单二进制内嵌 Vue 3 前端，对外提供 Web 界面、REST API、OpenAPI 与 MCP 接口。
+聚合网盘搜索是一个可自建的多网盘聚合搜索服务：Go 单二进制内嵌 Vue 3 前端，对外提供 Web 界面、REST API、OpenAPI 与 MCP 接口。同一套后端和前端同时打包为 Windows / macOS 桌面应用（Wails v2）与飞牛 fnOS 原生应用包。
 
 设计原则：
 
@@ -25,8 +25,9 @@
 - 常用依赖：`robfig/cron/v3`、`golang.org/x/net`、`golang.org/x/crypto`、`golang.org/x/text`
 - 前端：Vue 3.5 + TypeScript + Vite 6 + Tailwind CSS v4，图标使用 `lucide-vue-next`
 - 前端构建产物通过 `//go:embed` 内嵌进二进制（`internal/webui`）
+- 桌面端：Wails v2.17.6（Windows 使用 WebView2，macOS 使用 WKWebView）
 
-要求：Go 1.25+、Node 22+。
+要求：Go 1.25+、Node 22+；构建桌面端还需安装 Wails CLI `v2.17.6`。
 
 ---
 
@@ -34,8 +35,9 @@
 
 ```
 .
-├─ cmd/server/main.go            # 启动装配与后台调度
+├─ cmd/server/main.go            # 服务端入口（HTTP 监听、IPv6 管理、优雅退出）
 ├─ internal/
+│  ├─ appcore/                   # 后端共享初始化（SQLite、鉴权、来源、调度），服务端与桌面端共用
 │  ├─ config/                    # 环境变量读取
 │  ├─ model/                     # 领域模型与常量
 │  ├─ netutil/                   # HTTP 客户端（含代理）、URL 解析、平台识别
@@ -45,13 +47,14 @@
 │  ├─ verifier/                  # 匿名链接检测
 │  ├─ aggregator/                # 多来源结果汇总、去重、流式输出
 │  ├─ subscription/              # 常用分享地址收藏与后台巡检
-│  ├─ api/                       # 路由、中间件、OpenAPI、MCP
-│  └─ webui/                     # 内嵌前端产物
+│  ├─ api/                       # 路由、中间件、OpenAPI、MCP、桌面会话头鉴权
+│  └─ webui/                     # 内嵌前端产物（导出 Assets() 供桌面端复用）
+├─ desktop/                      # Wails 桌面端入口、图标与打包配置（wails.json、build/）
 ├─ web/                          # Vue 前端源码
 ├─ deploy/                       # Dockerfile 与容器入口脚本
 ├─ fnos/                         # 飞牛 fnOS 应用包：package/ 包骨架，build.ps1 构建脚本
 ├─ docs/screenshots/             # README 界面截图
-├─ .github/workflows/            # CI（前端构建 + go vet/test）与 GHCR 多架构镜像发布
+├─ .github/workflows/            # CI、GHCR 多架构镜像发布、Windows/macOS 桌面端构建
 ├─ install.sh                    # Linux 原生 / Docker 一键安装与卸载脚本
 ├─ docker-compose.yml
 └─ .env.example
@@ -84,7 +87,7 @@ api.Server ─► aggregator ─► internal/source 下的各搜索适配器（�
 |---|---|---|
 | `HOST` | `0.0.0.0` | 监听地址 |
 | `PORT` | `8080` | 监听端口 |
-| `DATA_DIR` | `./data` | 数据根目录（SQLite 与缓存） |
+| `DATA_DIR` | `./data`（桌面版默认 `os.UserConfigDir()/JuhePanSearch`） | 数据根目录（SQLite、初始密码、桌面日志与缓存） |
 | `DB_PATH` | `<DATA_DIR>/juhe.db` | SQLite 文件路径 |
 | `CACHE_DIR` | `<DATA_DIR>/cache` | 兼容保留目录 |
 | `API_KEY` | 空 | 固定/覆盖一个默认 API Key（留空自动生成） |
@@ -174,6 +177,8 @@ GET/POST   /api/console/subscriptions/links
 
 完整的参数与响应结构见 `GET /openapi.json`。
 
+桌面端鉴权补充：桌面模式（`appcore.Options{DesktopAuth: true}`）下 `/api/auth/status` 返回 `desktop: true`，`/api/auth/login` 除设置会话 Cookie 外额外返回 `desktop_token`；后续请求可用 `X-Juhe-Desktop-Session` 请求头携带该令牌。该请求头仅在桌面端启用时被接受，普通服务端部署不会识别它；桌面端 CORS 允许 Wails WebView 来源跨源访问本机回环端口。
+
 ---
 
 ## 10. 前端
@@ -228,7 +233,7 @@ docker build -f deploy/Dockerfile -t juhe-pan-search:local .
 或指定版本标签启动：
 
 ```bash
-IMAGE_TAG=1.0.1 docker compose up -d
+IMAGE_TAG=1.0.2 docker compose up -d
 ```
 
 多架构构建（本地已安装 buildx 时）：
@@ -253,9 +258,11 @@ GitHub Releases 需要上传：
 
 - `JuhePanSearch.fpk`：飞牛 fnOS 签名应用包（版本号在 manifest 与 release tag 中）；
 - `juhe-pan-search-linux-amd64`、`juhe-pan-search-linux-arm64`：Linux 原生单文件程序；
+- `juhepansou-desktop-windows-amd64.zip`（内含 `juhepansou.exe`）与 `juhepansou.exe`：Windows 桌面版；
+- `juhepansou-desktop-macos-universal.zip`、`juhepansou-desktop-macos-universal.dmg`：macOS 通用版（Intel + Apple Silicon）；
 - 源码压缩包由 GitHub 自动生成。
 
-Docker 镜像通过 GitHub Actions 使用 `GITHUB_TOKEN` 推送到 `ghcr.io/kaixin88/juhepansou`，标签包括 `latest`（main 分支）、版本 tag（如 `1.0.1` / `v1.0.1`）与 `sha-<短哈希>`。首次发布后需确认 GHCR 包可见性为 public，NAS 匿名拉取才可用。当前 1.0.1 发布的可拉取标签包括 `latest`、`1.0.1` 与 `v1.0.1`。
+Docker 镜像通过 GitHub Actions 使用 `GITHUB_TOKEN` 推送到 `ghcr.io/kaixin88/juhepansou`，标签包括 `latest`（main 分支）、版本 tag（如 `1.0.2` / `v1.0.2`）与 `sha-<短哈希>`。首次发布后需确认 GHCR 包可见性为 public，NAS 匿名拉取才可用。当前 1.0.2 发布的可拉取标签包括 `latest`、`1.0.2` 与 `v1.0.2`。
 
 注意事项：
 
@@ -264,6 +271,46 @@ Docker 镜像通过 GitHub Actions 使用 `GITHUB_TOKEN` 推送到 `ghcr.io/kaix
 - `./data` 以 bind mount 挂载时，入口脚本会先修正目录属主再降权运行。
 - 不要把宿主机的 `web/node_modules` 带进 Linux 构建上下文，只同步源码与 `package*.json`。
 - 首次启动会在 `DATA_DIR` 生成 SQLite 数据库与默认配置。
+
+### 桌面版（Windows / macOS）
+
+桌面端代码位于 `desktop/`，使用 Wails v2.17.6，复用 `internal/appcore` 与 `internal/webui`。`desktop/main.go` 带 `//go:build desktop` 标签，Wails 构建时会自动传入，因此常规 `go vet ./...` / `go test ./...` 在 Linux CI 下会自动忽略桌面包。
+
+架构要点：
+
+- `main()` 在调用 `wails.Run` 前同步执行后端初始化：`appcore.Open(cfg, appcore.Options{DesktopAuth: true})` 初始化 SQLite、管理密码、默认 API Key、来源、检测、聚合、订阅与后台任务，并额外启动一个**只绑定 `127.0.0.1:0`（随机回环端口）** 的本地 HTTP API 服务，复用 `core.Server.Handler()`。SSE 流式搜索、fetch 与跨源请求都走这个回环端口，不监听任何局域网或公网网卡；
+- Wails AssetServer 仅负责提供内嵌前端：`/` 与 `/index.html` 读取 `webui.Assets()` 的 index.html 并注入 `window.__JUHE_DESKTOP__={apiBase,version,dataDir}`，其余静态资源请求转发给 `core.Server.Handler()`；
+- 前端 `web/src/api.ts` 在桌面模式下把所有 `/api/...` 请求发往注入的 `apiBase`（`credentials: 'omit'`），登录后把 `desktop_token` 存入 `localStorage` 的 `juhe_desktop_session`，后续请求带 `X-Juhe-Desktop-Session` 头；`web/src/main.ts` 全局拦截 `http/https/magnet` 的 `<a href>`，改用系统默认浏览器打开；
+- 桌面模式下不显示 IPv6 公网监听设置卡片（`SourcesSettingsView.vue`）；
+- Wails 绑定了 `DesktopApp` 的三个方法：`GetVersion()`、`OpenDataDir()`、`OpenExternalURL(raw)`（仅允许 http/https/magnet）。
+
+数据目录：
+
+- Windows：`%APPDATA%\JuhePanSearch`（`juhe.db`、`initial_password.txt`、`desktop.log`）
+- macOS：`~/Library/Application Support/JuhePanSearch`
+- 仍可用 `DATA_DIR` / `DB_PATH` / `CACHE_DIR` 环境变量覆盖，日志位于 `<DATA_DIR>/desktop.log`。
+
+构建命令（先构建前端，产物输出到 `internal/webui/dist`）：
+
+```bash
+cd web && npm ci && npm run build && cd ..
+go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.6
+cd desktop
+
+# Windows x64（产物 desktop/build/bin/juhepansou.exe，约 18 MB，依赖系统 WebView2）
+wails build -s -skipbindings -nosyncgomod -clean -platform windows/amd64
+
+# macOS 通用版（Intel + Apple Silicon，需在 macOS 上构建，产物 desktop/build/bin/juhepansou.app）
+wails build -s -skipbindings -nosyncgomod -clean -platform darwin/universal
+```
+
+配置与打包细节：
+
+- 版本号：`desktop/wails.json` 的 `info.productVersion`、`desktop/main.go` 的默认 `appVersion`、`desktop/build/windows/info.json` 的版本资源需与发布版本保持一致；Wails 的 `-ldflags` 不会透传自定义 `-X`，所以以源码默认值为准；
+- 图标：`desktop/build/appicon.png`（1024×1024）是唯一图标源，Wails 构建 Windows 时生成 `desktop/build/windows/icon.ico`，构建 macOS 时生成 `Contents/Resources/iconfile.icns`；
+- macOS：`desktop/build/darwin/Info.plist` 的 bundle id 为 `cn.kaixin88.juhepansou`，已配置 `NSAppTransportSecurity` 允许访问本机回环 HTTP 服务；未签名/未公证，发布包做 ad-hoc 签名（`codesign --force --deep --sign -`）；
+- Windows：`desktop/build/windows/info.json` 使用字面量 `0409` 语言版本资源；`desktop/build/bin/` 与 `desktop/*-res.syso` 已在 `.gitignore` 中忽略，不要提交构建产物；
+- CI：`.github/workflows/desktop.yml` 在 push、PR 与 `v*` 标签时分别在 `windows-latest` 与 `macos-latest` 构建，产物为 `juhepansou-desktop-windows-amd64.zip`（内含 exe）与 `juhepansou-desktop-macos-universal.zip` / `.dmg`，并作为 Actions Artifacts 上传；macOS 任务会校验 `lipo -archs` 同时包含 `x86_64` 与 `arm64` 并验证 ad-hoc 签名。
 
 ### 飞牛 fnOS（FPK）
 
@@ -295,4 +342,5 @@ fnos/
 ## 12. 路线图
 
 - Phase 1：NAS / Web 服务端（搜索、收藏、接口、检测、部署）
-- Phase 2：Android / iOS / macOS / Windows 客户端（复用同一套 API）
+- Phase 2：Windows / macOS 桌面版（Wails v2，已实现）
+- Phase 3：移动端（复用同一套 API）

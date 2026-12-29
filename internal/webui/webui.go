@@ -10,9 +10,14 @@ import (
 //go:embed all:dist
 var distFS embed.FS
 
+// Assets returns the embedded frontend assets rooted at dist/.
+func Assets() (fs.FS, error) {
+	return fs.Sub(distFS, "dist")
+}
+
 // Handler serves the embedded Vue 3 SPA with history-mode fallback.
 func Handler() http.Handler {
-	sub, err := fs.Sub(distFS, "dist")
+	sub, err := Assets()
 	if err != nil {
 		return http.NotFoundHandler()
 	}

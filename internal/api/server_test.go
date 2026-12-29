@@ -192,3 +192,56 @@ func TestConsoleFailsClosedAndRequiresLogin(t *testing.T) {
 		t.Fatalf("empty password change must be rejected: code=%d body=%s", rr.Code, rr.Body.String())
 	}
 }
+
+func TestDesktopSessionHeaderOnlyWhenEnabled(t *testing.T) {
+	// Desktop-enabled server: login returns a token that authenticates console
+	// requests via the dedicated header, even without cookies or same-origin Origin.
+	s, st := newAuthTestServer(t)
+	s.EnableDesktopAuth()
+	initial, _, err := st.EnsureAdminPassword(s.cfg.DataDir)
+	if err != nil {
+		t.Fatalf("ensure admin password: %v", err)
+	}
+	body, _ := json.Marshal(map[string]string{"password": initial})
+	req := httptest.NewRequest("POST", "http://127.0.0.1:43210/api/auth/login", bytes.NewReader(body))
+	rr := httptest.NewRecorder()
+	s.handleAuthLogin(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("desktop login failed: %d %s", rr.Code, rr.Body.String())
+	}
+	var loginResp struct {
+		DesktopToken string `json:"desktop_token"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &loginResp); err != nil || loginResp.DesktopToken == "" {
+		t.Fatalf("desktop login must return desktop_token: %s", rr.Body.String())
+	}
+
+	called := false
+	guard := s.requireConsole(func(w http.ResponseWriter, r *http.Request) {
+		called = true
+		w.WriteHeader(http.StatusOK)
+	})
+	req = httptest.NewRequest("POST", "http://127.0.0.1:43210/api/console/admin-password", strings.NewReader(`{"password":"new-password-123"}`))
+	req.Host = "127.0.0.1:43210"
+	req.Header.Set("Origin", "http://wails.localhost")
+	req.Header.Set(desktopSessionHeader, loginResp.DesktopToken)
+	rr = httptest.NewRecorder()
+	guard(rr, req)
+	if rr.Code != http.StatusOK || !called {
+		t.Fatalf("desktop header token must authenticate cross-origin console POST: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+
+	// A normal network server must never accept the desktop header token.
+	netSrv, netStore := newAuthTestServer(t)
+	if _, _, err := netStore.EnsureAdminPassword(netSrv.cfg.DataDir); err != nil {
+		t.Fatalf("ensure net password: %v", err)
+	}
+	netToken := netSrv.signSession(netStore.AdminPasswordHash())
+	req = httptest.NewRequest("GET", "http://nas.local:8520/api/console/api-keys", nil)
+	req.Header.Set(desktopSessionHeader, netToken)
+	rr = httptest.NewRecorder()
+	netSrv.requireConsole(netSrv.handleAPIKeys)(rr, req)
+	if rr.Code != http.StatusUnauthorized {
+		t.Fatalf("network server must ignore desktop header token, got %d", rr.Code)
+	}
+}

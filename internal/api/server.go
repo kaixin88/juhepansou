@@ -28,6 +28,13 @@ import (
 
 const sessionCookieName = "juhe_admin_session"
 
+// desktopSessionHeader carries the signed admin session token in the desktop
+// app. Desktop WebViews (especially macOS WKWebView custom schemes) do not
+// reliably persist cookies, so the desktop build exchanges the login response
+// token via this header. It is only honoured after EnableDesktopAuth is called
+// by the in-process desktop entry point and is never used by the network server.
+const desktopSessionHeader = "X-Juhe-Desktop-Session"
+
 // Server serves REST API v1, SSE stream, OpenAPI, MCP, console endpoints, and embedded Web UI.
 type Server struct {
 	cfg           config.Config
@@ -44,6 +51,16 @@ type Server struct {
 	// ipv6Controller starts/stops the optional IPv6 listener when the
 	// listen_ipv6 setting changes. nil means the listener is not managed here.
 	ipv6Controller func(enabled bool) error
+	// desktopAuth enables the desktop-only header session transport and the
+	// cross-origin allowance needed when the WebView UI calls the loopback API.
+	desktopAuth bool
+}
+
+// EnableDesktopAuth switches console authentication to also accept the signed
+// session token in X-Juhe-Desktop-Session and allows cross-origin requests
+// from the desktop WebView. Must be called before serving requests.
+func (s *Server) EnableDesktopAuth() {
+	s.desktopAuth = true
 }
 
 // SetIPv6Controller registers the callback used to apply the listen_ipv6
@@ -147,6 +164,15 @@ func isConsolePath(p string) bool {
 
 func (s *Server) corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if s.desktopAuth {
+			s.setDesktopCORSHeaders(w)
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+			next.ServeHTTP(w, r)
+			return
+		}
 		if r.Method == http.MethodOptions {
 			// Console/auth endpoints are same-origin only; answering a
 			// cross-origin preflight for them would be pointless.
@@ -170,6 +196,16 @@ func (s *Server) setCORSHeaders(w http.ResponseWriter) {
 	}
 	w.Header().Set("Access-Control-Allow-Origin", origin)
 	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Key")
+	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+}
+
+// setDesktopCORSHeaders allows the Wails WebView origin (http://wails.localhost
+// on Windows, wails://wails on macOS) to call the loopback-only desktop API.
+// No cookies are used in desktop mode; authentication is an explicit header
+// token held by the desktop UI, so a wildcard origin does not create CSRF risk.
+func (s *Server) setDesktopCORSHeaders(w http.ResponseWriter) {
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Key, "+desktopSessionHeader)
 	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
 }
 
@@ -232,7 +268,7 @@ func (s *Server) requireConsole(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Console state changes issued from a browser must come from our own
 		// page.
-		if r.Method != http.MethodGet && r.Method != http.MethodHead && !sameOrigin(r) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && !s.desktopAuth && !sameOrigin(r) {
 			writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "跨站请求被拒绝"})
 			return
 		}
@@ -306,12 +342,22 @@ func (s *Server) signSession(hash string) string {
 	return ts + "." + hex.EncodeToString(mac.Sum(nil))
 }
 
+func (s *Server) adminSessionToken(r *http.Request) string {
+	if c, err := r.Cookie(sessionCookieName); err == nil && c.Value != "" {
+		return c.Value
+	}
+	if s.desktopAuth {
+		return strings.TrimSpace(r.Header.Get(desktopSessionHeader))
+	}
+	return ""
+}
+
 func (s *Server) isAdminSessionValid(r *http.Request, hash string) bool {
-	c, err := r.Cookie(sessionCookieName)
-	if err != nil || c.Value == "" {
+	token := s.adminSessionToken(r)
+	if token == "" {
 		return false
 	}
-	parts := strings.Split(c.Value, ".")
+	parts := strings.Split(token, ".")
 	if len(parts) != 2 {
 		return false
 	}
@@ -354,6 +400,7 @@ func (s *Server) handleAuthStatus(w http.ResponseWriter, r *http.Request) {
 		"ok":                     true,
 		"admin_password_enabled": true,
 		"authenticated":          authed,
+		"desktop":                s.desktopAuth,
 	})
 }
 
@@ -375,16 +422,21 @@ func (s *Server) handleAuthLogin(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "管理密码错误"})
 		return
 	}
-	s.setSessionCookie(w, r, s.store.AdminPasswordHash())
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+	token := s.signSession(s.store.AdminPasswordHash())
+	s.setSessionCookie(w, r, token)
+	resp := map[string]any{"ok": true}
+	if s.desktopAuth {
+		resp["desktop_token"] = token
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 // setSessionCookie writes the signed admin session cookie. Secure is set when
 // the request arrived over HTTPS (directly or via a trusted reverse proxy).
-func (s *Server) setSessionCookie(w http.ResponseWriter, r *http.Request, hash string) {
+func (s *Server) setSessionCookie(w http.ResponseWriter, r *http.Request, token string) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookieName,
-		Value:    s.signSession(hash),
+		Value:    token,
 		Path:     "/",
 		HttpOnly: true,
 		Secure:   s.isHTTPS(r),

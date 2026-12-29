@@ -1,0 +1,133 @@
+name: Build desktop apps
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  WAILS_VERSION: v2.17.6
+  NODE_VERSION: '22'
+
+jobs:
+  windows:
+    name: Windows desktop (x64)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build Web UI
+        working-directory: web
+        run: npm ci --no-audit --no-fund && npm run build
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install Wails CLI
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@${{ env.WAILS_VERSION }}
+
+      - name: Build Windows desktop app
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          $env:Path = "$(go env GOPATH)\bin;$env:Path"
+          wails build -s -skipbindings -nosyncgomod -clean -platform windows/amd64
+
+      - name: Package Windows portable zip
+        shell: pwsh
+        run: |
+          $exe = 'desktop/build/bin/juhepansou.exe'
+          if (-not (Test-Path $exe)) { throw "Windows build output not found: $exe" }
+          Compress-Archive -Path $exe -DestinationPath 'juhepansou-desktop-windows-amd64.zip' -Force
+          Get-Item $exe, 'juhepansou-desktop-windows-amd64.zip' | Select-Object Name, Length
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-windows-amd64
+          path: |
+            juhepansou-desktop-windows-amd64.zip
+            desktop/build/bin/juhepansou.exe
+          if-no-files-found: error
+
+  macos:
+    name: macOS desktop (universal)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build Web UI
+        working-directory: web
+        run: npm ci --no-audit --no-fund && npm run build
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install Wails CLI
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@${{ env.WAILS_VERSION }}
+
+      - name: Build macOS desktop app (x86_64 + arm64)
+        working-directory: desktop
+        run: |
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          wails build -s -skipbindings -nosyncgomod -clean -platform darwin/universal
+
+      - name: Verify bundle and ad-hoc sign
+        run: |
+          APP="desktop/build/bin/juhepansou.app"
+          test -d "$APP"
+          plutil -lint "$APP/Contents/Info.plist"
+          test -f "$APP/Contents/Resources/iconfile.icns"
+          test -x "$APP/Contents/MacOS/juhepansou"
+          echo "Architectures: $(lipo -archs "$APP/Contents/MacOS/juhepansou")"
+          lipo -archs "$APP/Contents/MacOS/juhepansou" | grep -q x86_64
+          lipo -archs "$APP/Contents/MacOS/juhepansou" | grep -q arm64
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+
+      - name: Package macOS zip and dmg
+        run: |
+          APP="desktop/build/bin/juhepansou.app"
+          ditto -c -k --keepParent "$APP" "juhepansou-desktop-macos-universal.zip"
+          rm -rf dmg-stage
+          mkdir -p dmg-stage
+          cp -R "$APP" dmg-stage/
+          ln -s /Applications dmg-stage/Applications
+          hdiutil create -volname "聚合网盘搜索" -srcfolder dmg-stage -ov -format UDZO "juhepansou-desktop-macos-universal.dmg"
+          ls -lh juhepansou-desktop-macos-universal.zip juhepansou-desktop-macos-universal.dmg
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-macos-universal
+          path: |
+            juhepansou-desktop-macos-universal.zip
+            juhepansou-desktop-macos-universal.dmg
+          if-no-files-found: error

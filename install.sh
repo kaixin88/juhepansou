@@ -8,7 +8,7 @@
 #
 # 可选环境变量：
 #   PORT=8520  自定义访问端口
-#   VERSION=1.0.1  指定版本（默认 latest）
+#   VERSION=1.0.2  指定版本（默认 latest）
 #   DATA_DIR=/path  原生安装的数据目录（默认 /var/lib/juhe-pan-search）
 #   INSTALL_DIR=/path  原生程序目录（默认 /opt/juhe-pan-search）
 
@@ -250,7 +250,7 @@ case "$MODE" in
 
 环境变量：
   PORT=8520        自定义端口
-  VERSION=1.0.1    指定版本号（默认 latest）
+  VERSION=1.0.2    指定版本号（默认 latest）
   DATA_DIR=...     原生安装数据目录（默认 /var/lib/juhe-pan-search）
   INSTALL_DIR=...  原生安装程序目录（默认 /opt/juhe-pan-search）
 EOF
