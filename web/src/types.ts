@@ -168,7 +168,6 @@ export interface AppSettings {
   verify_top_n: number
   hide_invalid_by_default: boolean
   proxy_url: string
-  tg_channels: string
   auto_sub_check_enabled: boolean
   listen_ipv6: boolean
   admin_password_enabled: boolean

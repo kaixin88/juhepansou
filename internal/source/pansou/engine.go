@@ -30,7 +30,6 @@ type Engine struct {
 	runtime        map[string]*pluginRuntime
 	memCache       map[string]cachedResult
 	proxyURL       string
-	tgChannels     string
 	maxConcurrency int
 	directClient   *http.Client
 	proxyClient    *http.Client
@@ -42,7 +41,7 @@ type cachedResult struct {
 }
 
 // NewEngine creates an embedded PanSou-style concurrent plugin engine.
-func NewEngine(st *store.Store, proxyURL, tgChannels string, maxConcurrency int) *Engine {
+func NewEngine(st *store.Store, proxyURL string, maxConcurrency int) *Engine {
 	if maxConcurrency <= 0 {
 		maxConcurrency = 6
 	}
@@ -52,7 +51,6 @@ func NewEngine(st *store.Store, proxyURL, tgChannels string, maxConcurrency int)
 		runtime:        make(map[string]*pluginRuntime),
 		memCache:       make(map[string]cachedResult),
 		proxyURL:       proxyURL,
-		tgChannels:     tgChannels,
 		maxConcurrency: maxConcurrency,
 		directClient:   netutil.NewHTTPClient("", 11*time.Second),
 		proxyClient:    netutil.NewHTTPClient(proxyURL, 6*time.Second),
@@ -60,14 +58,13 @@ func NewEngine(st *store.Store, proxyURL, tgChannels string, maxConcurrency int)
 }
 
 // SyncConfigs refreshes plugin configs and proxy settings.
-func (e *Engine) SyncConfigs(cfgs []model.PluginConfig, proxyURL, tgChannels string, maxConcurrency int) {
+func (e *Engine) SyncConfigs(cfgs []model.PluginConfig, proxyURL string, maxConcurrency int) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.plugins = cfgs
 	if maxConcurrency > 0 {
 		e.maxConcurrency = maxConcurrency
 	}
-	e.tgChannels = tgChannels
 	if proxyURL != e.proxyURL {
 		e.proxyURL = proxyURL
 		e.proxyClient = netutil.NewHTTPClient(proxyURL, 6*time.Second)
@@ -99,7 +96,7 @@ func (e *Engine) ListStatuses() []model.PluginConfig {
 	return out
 }
 
-func (e *Engine) activePlugins(req model.SearchRequest) ([]model.PluginConfig, int, string, *http.Client, *http.Client) {
+func (e *Engine) activePlugins(req model.SearchRequest) ([]model.PluginConfig, int, *http.Client, *http.Client) {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	filter := make(map[string]struct{}, len(req.Sources))
@@ -118,7 +115,7 @@ func (e *Engine) activePlugins(req model.SearchRequest) ([]model.PluginConfig, i
 		}
 		active = append(active, p)
 	}
-	return active, e.maxConcurrency, e.tgChannels, e.directClient, e.proxyClient
+	return active, e.maxConcurrency, e.directClient, e.proxyClient
 }
 
 // SearchAll concurrently executes enabled PanSou-style plugins using a bounded worker pool.
@@ -137,7 +134,7 @@ func (e *Engine) SearchAllStream(ctx context.Context, req model.SearchRequest, o
 	if q == "" {
 		return
 	}
-	active, maxConc, tgChannels, directClient, proxyClient := e.activePlugins(req)
+	active, maxConc, directClient, proxyClient := e.activePlugins(req)
 	if len(active) == 0 {
 		return
 	}
@@ -154,7 +151,7 @@ func (e *Engine) SearchAllStream(ctx context.Context, req model.SearchRequest, o
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			resCh <- e.runOne(ctx, cfg, q, tgChannels, directClient, proxyClient)
+			resCh <- e.runOne(ctx, cfg, q, directClient, proxyClient)
 		}(pcfg)
 	}
 	go func() {
@@ -166,7 +163,7 @@ func (e *Engine) SearchAllStream(ctx context.Context, req model.SearchRequest, o
 	}
 }
 
-func (e *Engine) runOne(ctx context.Context, cfg model.PluginConfig, query, tgChannels string, directClient, proxyClient *http.Client) model.SourceResult {
+func (e *Engine) runOne(ctx context.Context, cfg model.PluginConfig, query string, directClient, proxyClient *http.Client) model.SourceResult {
 	start := time.Now()
 	res := model.SourceResult{
 		SourceID:   cfg.ID,
@@ -220,7 +217,7 @@ func (e *Engine) runOne(ctx context.Context, cfg model.PluginConfig, query, tgCh
 	pctx, cancel := context.WithTimeout(ctx, pluginTimeout(cfg))
 	defer cancel()
 
-	items, err := plugin.Search(pctx, client, cfg, query, tgChannels)
+	items, err := plugin.Search(pctx, client, cfg, query)
 	latency := time.Since(start).Milliseconds()
 	res.LatencyMS = latency
 
@@ -265,6 +262,12 @@ func pluginTimeout(cfg model.PluginConfig) time.Duration {
 	switch cfg.ID {
 	case "pansou_public", "ext_pansou_api":
 		return 10 * time.Second
+	case "meitizy", "haitunsou":
+		return 8 * time.Second
+	case "xiaoyu", "huban", "jutoushe":
+		return 12 * time.Second
+	case "miosou":
+		return 22 * time.Second
 	default:
 		return 4500 * time.Millisecond
 	}

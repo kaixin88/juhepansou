@@ -109,7 +109,7 @@ type ikantvPlugin struct{}
 
 func (p *ikantvPlugin) ID() string { return "ikantv" }
 
-func (p *ikantvPlugin) Search(ctx context.Context, client *http.Client, _ model.PluginConfig, query string, _ string) ([]model.UnifiedResource, error) {
+func (p *ikantvPlugin) Search(ctx context.Context, client *http.Client, _ model.PluginConfig, query string) ([]model.UnifiedResource, error) {
 	u := fmt.Sprintf("https://api.naspt.vip/api/open/pansou/search?kw=%s&limit=50", url.QueryEscape(query))
 	raw, err := doJSONRequest(ctx, client, http.MethodGet, u, nil, map[string]string{
 		"Referer": "https://api.naspt.vip/",
@@ -176,7 +176,7 @@ type quarkResPlugin struct{}
 
 func (p *quarkResPlugin) ID() string { return "quarkres" }
 
-func (p *quarkResPlugin) Search(ctx context.Context, client *http.Client, _ model.PluginConfig, query string, _ string) ([]model.UnifiedResource, error) {
+func (p *quarkResPlugin) Search(ctx context.Context, client *http.Client, _ model.PluginConfig, query string) ([]model.UnifiedResource, error) {
 	u := "https://squark.cc.cd/api/search?kw=" + url.QueryEscape(query)
 	raw, err := doJSONRequest(ctx, client, http.MethodGet, u, nil, map[string]string{
 		"Referer": "https://squark.cc.cd/",
@@ -238,7 +238,7 @@ type melostPlugin struct{}
 
 func (p *melostPlugin) ID() string { return "melost" }
 
-func (p *melostPlugin) Search(ctx context.Context, client *http.Client, _ model.PluginConfig, query string, _ string) ([]model.UnifiedResource, error) {
+func (p *melostPlugin) Search(ctx context.Context, client *http.Client, _ model.PluginConfig, query string) ([]model.UnifiedResource, error) {
 	reqBody := map[string]any{
 		"page":          1,
 		"q":             query,
@@ -357,127 +357,107 @@ func extractSizeHint(title string) string {
 	return ""
 }
 
-// --- pansou_public: public PanSou aggregator (Telegram channels + plugins) ---
-// Endpoint: https://so.252035.xyz/api/search?kw=...&res=merge&src=all
+// --- pansou_public: public PanSou aggregator (built-in search plugins only) ---
+// Endpoint: https://so.252035.xyz/api/search?kw=...&res=merge&src=plugin
 // Returns rich multi-platform results (quark/baidu/xunlei/aliyun/uc/115/123...).
 
 type pansouPublicPlugin struct{}
 
 func (p *pansouPublicPlugin) ID() string { return "pansou_public" }
 
-func (p *pansouPublicPlugin) Search(ctx context.Context, client *http.Client, cfg model.PluginConfig, query string, _ string) ([]model.UnifiedResource, error) {
+func (p *pansouPublicPlugin) Search(ctx context.Context, client *http.Client, cfg model.PluginConfig, query string) ([]model.UnifiedResource, error) {
 	base := strings.TrimRight(cfg.BaseURL, "/")
 	if base == "" {
 		base = "https://so.252035.xyz"
 	}
-	var out []model.UnifiedResource
-	var lastErr error
-	seen := make(map[string]struct{})
-	for _, src := range []string{"all", "tg"} {
-		if ctx.Err() != nil {
-			break
-		}
-		target := base + "/api/search?" + url.Values{
-			"kw":  []string{query},
-			"res": []string{"merge"},
-			"src": []string{src},
-		}.Encode()
-		raw, err := doJSONRequest(ctx, client, http.MethodGet, target, nil, map[string]string{
-			"Referer": base + "/",
-		})
-		if err != nil {
-			lastErr = err
-			continue
-		}
-		var payload struct {
-			Data struct {
-				MergedByType map[string][]struct {
-					URL      string `json:"url"`
-					Note     string `json:"note"`
-					Password string `json:"password"`
-					Datetime string `json:"datetime"`
-					Source   string `json:"source"`
-				} `json:"merged_by_type"`
-			} `json:"data"`
-		}
-		if err := json.Unmarshal(raw, &payload); err != nil {
-			lastErr = err
-			continue
-		}
-		out = out[:0]
-		seen = make(map[string]struct{})
-		for platKey, list := range payload.Data.MergedByType {
-			for _, entry := range list {
-				uStr := strings.TrimSpace(entry.URL)
-				if uStr == "" {
-					continue
-				}
-				if netutil.IsMagnetURL(uStr) || netutil.IsMagnetLabel(platKey) {
-					continue
-				}
-				parsed := netutil.ParseShareURL(uStr)
-				if parsed.ShareID == "" {
-					continue
-				}
-				plat := parsed.Platform
-				if plat == model.PlatformOther || plat == model.PlatformDirect {
-					if np := netutil.NormalizePlatform(platKey); np != model.PlatformOther {
-						plat = np
-					}
-				}
-				key := plat + ":" + parsed.ShareID
-				if _, dup := seen[key]; dup {
-					continue
-				}
-				seen[key] = struct{}{}
-				pwd := strings.TrimSpace(entry.Password)
-				if pwd == "" {
-					pwd = parsed.Pwd
-				}
-				title := cleanPublicTitle(entry.Note)
-				if pwd == "" {
-					if m := rePwdNearby.FindStringSubmatch(entry.Note); len(m) > 1 {
-						pwd = m[1]
-					}
-				}
-				if title == "" {
-					title = query
-				}
-				out = append(out, model.UnifiedResource{
-					ID:         netutil.HashID(cfg.ID, key),
-					Title:      title,
-					Size:       extractSizeHint(title),
-					UpdatedAt:  strings.TrimSpace(entry.Datetime),
-					RawScore:   68,
-					BestStatus: model.StatusUnchecked,
-					From99Pan:  false,
-					Platforms:  []string{plat},
-					Sources:    []string{cfg.ID},
-					Links: []model.ResourceLink{{
-						ID:       netutil.HashID(plat, parsed.ShareID),
-						Platform: plat,
-						URL:      parsed.URL,
-						ShareID:  parsed.ShareID,
-						Pwd:      pwd,
-						Status:   model.StatusUnchecked,
-						Sources:  []string{cfg.ID},
-					}},
-				})
-				if len(out) >= 200 {
-					break
-				}
-			}
-			if len(out) >= 200 {
-				break
-			}
-		}
-		if len(out) > 0 {
-			lastErr = nil
-			break
-		}
+	target := base + "/api/search?" + url.Values{
+		"kw":  []string{query},
+		"res": []string{"merge"},
+		"src": []string{"plugin"},
+	}.Encode()
+	raw, err := doJSONRequest(ctx, client, http.MethodGet, target, nil, map[string]string{
+		"Referer": base + "/",
+	})
+	if err != nil {
+		return nil, err
 	}
-	if len(out) == 0 && lastErr != nil {
-		return nil, lastErr
+	var payload struct {
+		Data struct {
+			MergedByType map[string][]struct {
+				URL      string `json:"url"`
+				Note     string `json:"note"`
+				Password string `json:"password"`
+				Datetime string `json:"datetime"`
+				Source   string `json:"source"`
+			} `json:"merged_by_type"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		return nil, err
+	}
+	var out []model.UnifiedResource
+	seen := make(map[string]struct{})
+	for platKey, list := range payload.Data.MergedByType {
+		for _, entry := range list {
+			uStr := strings.TrimSpace(entry.URL)
+			if uStr == "" {
+				continue
+			}
+			if netutil.IsMagnetURL(uStr) || netutil.IsMagnetLabel(platKey) {
+				continue
+			}
+			parsed := netutil.ParseShareURL(uStr)
+			if parsed.ShareID == "" {
+				continue
+			}
+			plat := parsed.Platform
+			if plat == model.PlatformOther || plat == model.PlatformDirect {
+				if np := netutil.NormalizePlatform(platKey); np != model.PlatformOther {
+					plat = np
+				}
+			}
+			key := plat + ":" + parsed.ShareID
+			if _, dup := seen[key]; dup {
+				continue
+			}
+			seen[key] = struct{}{}
+			pwd := strings.TrimSpace(entry.Password)
+			if pwd == "" {
+				pwd = parsed.Pwd
+			}
+			title := cleanPublicTitle(entry.Note)
+			if pwd == "" {
+				if m := rePwdNearby.FindStringSubmatch(entry.Note); len(m) > 1 {
+					pwd = m[1]
+				}
+			}
+			if title == "" {
+				title = query
+			}
+			out = append(out, model.UnifiedResource{
+				ID:         netutil.HashID(cfg.ID, key),
+				Title:      title,
+				Size:       extractSizeHint(title),
+				UpdatedAt:  strings.TrimSpace(entry.Datetime),
+				RawScore:   68,
+				BestStatus: model.StatusUnchecked,
+				From99Pan:  false,
+				Platforms:  []string{plat},
+				Sources:    []string{cfg.ID},
+				Links: []model.ResourceLink{{
+					ID:       netutil.HashID(plat, parsed.ShareID),
+					Platform: plat,
+					URL:      parsed.URL,
+					ShareID:  parsed.ShareID,
+					Pwd:      pwd,
+					Status:   model.StatusUnchecked,
+					Sources:  []string{cfg.ID},
+				}},
+			})
+			if len(out) >= 200 {
+				return out, nil
+			}
+		}
 	}
 	return out, nil
 }

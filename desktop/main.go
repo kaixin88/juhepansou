@@ -40,7 +40,7 @@ import (
 
 // appVersion must be kept in sync with desktop/wails.json info.productVersion,
 // desktop/build/windows/info.json and release tags (Wails CLI does not forward -ldflags -X).
-var appVersion = "1.0.5"
+var appVersion = "1.1.0"
 
 // defaultDesktopPort is a stable loopback port so an AI assistant's MCP
 // configuration survives app restarts. If it is already occupied on this

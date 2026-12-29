@@ -270,7 +270,6 @@ type AppSettings struct {
 	VerifyTopN           int    `json:"verify_top_n"`
 	HideInvalidByDefault bool   `json:"hide_invalid_by_default"`
 	ProxyURL             string `json:"proxy_url"`
-	TGChannels           string `json:"tg_channels"`
 	AutoSubCheckEnabled  bool   `json:"auto_sub_check_enabled"`
 	// ListenIPv6 controls whether the HTTP server also binds an IPv6 listener.
 	// Off by default so the service is not exposed on public IPv6 addresses.
@@ -292,7 +291,6 @@ func DefaultSettings() AppSettings {
 		VerifyTopN:           5,
 		HideInvalidByDefault: false,
 		ProxyURL:             "",
-		TGChannels:           "",
 		AutoSubCheckEnabled:  true,
 		ListenIPv6:           false,
 		AdminPasswordEnabled: false,

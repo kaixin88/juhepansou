@@ -230,11 +230,16 @@ func (s *Store) seedDefaults() error {
 	defaults := []model.PluginConfig{
 		{ID: "ikantv", Name: "爱看公开源", Kind: "web", Enabled: true, Priority: 62, BaseURL: "https://api.naspt.vip", NeedProxy: false, Note: "公开 JSON 搜索源"},
 		{ID: "melost", Name: "影盘社公开源", Kind: "web", Enabled: true, Priority: 60, BaseURL: "https://www.melost.cn", NeedProxy: false, Note: "公开 JSON 搜索源"},
+		{ID: "meitizy", Name: "美体影视资源", Kind: "web", Enabled: true, Priority: 66, BaseURL: "https://apis.451024.xyz", NeedProxy: false, Note: "公开 JSON 搜索源，影视、学习、软件多类覆盖"},
+		{ID: "xiaoyu", Name: "小鱼影视搜索", Kind: "web", Enabled: true, Priority: 64, BaseURL: "https://xykmovie.com", NeedProxy: false, Note: "公开网页搜索源，多网盘链接"},
+		{ID: "haitunsou", Name: "海豚搜", Kind: "web", Enabled: true, Priority: 63, BaseURL: "https://www.haitunsou.com", NeedProxy: false, Note: "公开网页搜索源，夸克等网盘资源"},
+		{ID: "miosou", Name: "米欧搜", Kind: "web", Enabled: true, Priority: 61, BaseURL: "https://miosou.cc", NeedProxy: false, Note: "公开聚合搜索源，影视、考研、软件覆盖强"},
+		{ID: "huban", Name: "湖伴搜索", Kind: "web", Enabled: true, Priority: 59, BaseURL: "http://xhban.xyz:20720", NeedProxy: false, Note: "公开网页搜索源，多节点自动选择"},
+		{ID: "jutoushe", Name: "剧透社", Kind: "web", Enabled: true, Priority: 57, BaseURL: "https://1.star2.cn", NeedProxy: false, Note: "公开网页搜索源，影视资源为主"},
 		{ID: "quarkres", Name: "热门夸克资源", Kind: "web", Enabled: false, Priority: 58, BaseURL: "https://squark.cc.cd", NeedProxy: false, Note: "公开 JSON 搜索源（上游长期不可用，默认关闭）"},
 		{ID: "pansou_public", Name: "PanSou 公共聚合源", Kind: "external_api", Enabled: true, Priority: 70, BaseURL: "https://so.252035.xyz", NeedProxy: false, Note: "公开 PanSou 聚合接口，覆盖影视/学习/软件等多网盘资源"},
 		{ID: "pan666_web", Name: "Pan666 公开搜索", Kind: "web", Enabled: false, Priority: 50, BaseURL: "https://pan666.net", NeedProxy: false, Note: "内置 PanSou 风格网页插件（当前上游 404，默认关闭）"},
 		{ID: "panyq_web", Name: "网盘搜公开节点", Kind: "web", Enabled: false, Priority: 48, BaseURL: "https://www.pansearch.me", NeedProxy: false, Note: "内置多网盘聚合网页插件"},
-		{ID: "tg_public_web", Name: "Telegram 公开频道镜像", Kind: "tg", Enabled: false, Priority: 55, BaseURL: "https://t.me/s", NeedProxy: true, Note: "需在设置中填写公开频道名与代理地址"},
 		{ID: "ext_pansou_api", Name: "外部 PanSou / 自定义 API", Kind: "external_api", Enabled: false, Priority: 60, BaseURL: "http://host.docker.internal:18899", NeedProxy: false, Note: "可选扩展：填入任意兼容 PanSou 的 HTTP API 地址（如本机 PanSou/快影内置 18899）"},
 	}
 	if count == 0 {
@@ -259,6 +264,8 @@ func (s *Store) seedDefaults() error {
 		// BaseURL，则视为自定义配置，不覆盖。
 		// 宝库在线 API 插件已随静态分片体系一起下线：移除旧的插件记录。
 		_, _ = s.db.Exec(`DELETE FROM plugins WHERE id='baoku_api'`)
+		// 已下线的旧镜像插件记录不再保留。
+		_, _ = s.db.Exec(`DELETE FROM plugins WHERE kind='tg'`)
 		_, _ = s.db.Exec(`UPDATE plugins SET enabled=0
 			WHERE id='quarkres'
 			  AND base_url='https://squark.cc.cd'

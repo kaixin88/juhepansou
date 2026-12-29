@@ -127,12 +127,12 @@ func Open(cfg config.Config, opts Options) (*App, error) {
 	})
 
 	// 2. Embedded PanSou-style concurrent plugin engine
-	pansouEng := pansou.NewEngine(st, proxyURL, settings.TGChannels, settings.MaxPanSouConcurrency)
+	pansouEng := pansou.NewEngine(st, proxyURL, settings.MaxPanSouConcurrency)
 	plugins, err := st.ListPlugins()
 	if err != nil {
 		return nil, fmt.Errorf("读取内置插件配置失败: %w", err)
 	}
-	pansouEng.SyncConfigs(plugins, proxyURL, settings.TGChannels, settings.MaxPanSouConcurrency)
+	pansouEng.SyncConfigs(plugins, proxyURL, settings.MaxPanSouConcurrency)
 
 	// 3. All-platform anonymous verifier (zero cookie, anti-bot safe)
 	verEng := verifier.NewEngine(st, proxyURL, settings.VerifyEnabled)

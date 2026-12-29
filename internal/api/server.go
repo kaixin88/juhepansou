@@ -855,7 +855,7 @@ func (s *Server) reloadRuntimeConfigs() error {
 		ProxyURL:  proxyURL,
 	})
 	plugins, _ := s.store.ListPlugins()
-	s.pansouEng.SyncConfigs(plugins, proxyURL, cfg.TGChannels, cfg.MaxPanSouConcurrency)
+	s.pansouEng.SyncConfigs(plugins, proxyURL, cfg.MaxPanSouConcurrency)
 	s.verifier.UpdateConfig(proxyURL, cfg.VerifyEnabled)
 	s.agg.UpdateOptions(cfg.VerifyTopN)
 	if s.ipv6Controller != nil {

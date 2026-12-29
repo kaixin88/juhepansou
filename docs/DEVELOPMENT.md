@@ -236,7 +236,7 @@ docker build -f deploy/Dockerfile -t juhe-pan-search:local .
 或指定版本标签启动：
 
 ```bash
-IMAGE_TAG=1.0.5 docker compose up -d
+IMAGE_TAG=1.1.0 docker compose up -d
 ```
 
 多架构构建（本地已安装 buildx 时）：
@@ -265,7 +265,7 @@ GitHub Releases 需要上传：
 - `juhepansou-desktop-macos-universal.zip`、`juhepansou-desktop-macos-universal.dmg`：macOS 通用版（Intel + Apple Silicon）；
 - 源码压缩包由 GitHub 自动生成。
 
-Docker 镜像通过 GitHub Actions 使用 `GITHUB_TOKEN` 推送到 `ghcr.io/kaixin88/juhepansou`，标签包括 `latest`（main 分支）、版本 tag（如 `1.0.5` / `v1.0.5`）与 `sha-<短哈希>`。首次发布后需确认 GHCR 包可见性为 public，NAS 匿名拉取才可用。当前 1.0.5 发布的可拉取标签包括 `latest`、`1.0.5` 与 `v1.0.5`。
+Docker 镜像通过 GitHub Actions 使用 `GITHUB_TOKEN` 推送到 `ghcr.io/kaixin88/juhepansou`，标签包括 `latest`（main 分支）、版本 tag（如 `1.1.0` / `v1.1.0`）与 `sha-<短哈希>`。首次发布后需确认 GHCR 包可见性为 public，NAS 匿名拉取才可用。当前 1.1.0 发布的可拉取标签包括 `latest`、`1.1.0` 与 `v1.1.0`。
 
 注意事项：
 
