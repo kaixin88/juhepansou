@@ -390,27 +390,47 @@ const DefaultInitialAdminPassword = "123456"
 // password. If no password is configured yet (fresh install or upgrade from a
 // passwordless version), it installs the documented default password, stores
 // its bcrypt hash and writes the plaintext to <dataDir>/initial_password.txt
-// (0600) so the local NAS owner can read it and change it after login.
+// (0600) so the local NAS owner can read it and change it after login. If an
+// earlier build's untouched auto-generated initial password file is still
+// present, it is migrated to the documented default password as well.
 func (s *Store) EnsureAdminPassword(dataDir string) (initial string, created bool, err error) {
+	initial = DefaultInitialAdminPassword
 	if s.AdminPasswordHash() != "" {
+		if dataDir != "" {
+			path := filepath.Join(dataDir, InitialPasswordFile)
+			if _, statErr := os.Stat(path); statErr == nil && !s.VerifyAdminPassword(initial) {
+				if err := s.SetAdminPassword(initial); err != nil {
+					return "", false, err
+				}
+				if err := writeInitialPasswordFile(path, initial); err != nil {
+					return initial, true, err
+				}
+				return initial, true, nil
+			}
+		}
 		return "", false, nil
 	}
-	initial = DefaultInitialAdminPassword
 	if err := s.SetAdminPassword(initial); err != nil {
 		return "", false, err
 	}
 	if dataDir != "" {
-		if err := os.MkdirAll(dataDir, 0o755); err != nil {
+		if err := writeInitialPasswordFile(filepath.Join(dataDir, InitialPasswordFile), initial); err != nil {
 			return initial, true, err
 		}
-		path := filepath.Join(dataDir, InitialPasswordFile)
-		content := "初始管理密码：" + initial + "\n\n首次登录后请在「设置」中修改管理密码；修改成功后本文件会自动删除。\n"
-		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-			return initial, true, err
-		}
-		_ = os.Chmod(path, 0o600)
 	}
 	return initial, true, nil
+}
+
+func writeInitialPasswordFile(path, initial string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	content := "初始管理密码：" + initial + "\n\n首次登录后请在「设置」中修改管理密码；修改成功后本文件会自动删除。\n"
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		return err
+	}
+	_ = os.Chmod(path, 0o600)
+	return nil
 }
 
 // ClearInitialPasswordFile removes the first-run password file after the user

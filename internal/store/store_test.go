@@ -270,3 +270,27 @@ func TestEnsureAdminPasswordGeneratesAndPersists(t *testing.T) {
 		t.Fatalf("clear admin password: err=%v has=%v", err, st.HasAdminPassword())
 	}
 }
+
+func TestEnsureAdminPasswordMigratesLegacyInitialFile(t *testing.T) {
+	st := openTestStore(t)
+	dir := t.TempDir()
+	if err := st.SetAdminPassword("LegacyRandom1"); err != nil {
+		t.Fatalf("set legacy password: %v", err)
+	}
+	if err := writeInitialPasswordFile(filepath.Join(dir, InitialPasswordFile), "LegacyRandom1"); err != nil {
+		t.Fatalf("write legacy initial file: %v", err)
+	}
+	pw, created, err := st.EnsureAdminPassword(dir)
+	if err != nil || !created || pw != DefaultInitialAdminPassword || !st.VerifyAdminPassword(DefaultInitialAdminPassword) {
+		t.Fatalf("legacy initial password should migrate to default: pw=%q created=%v err=%v", pw, created, err)
+	}
+
+	st2 := openTestStore(t)
+	dir2 := t.TempDir()
+	if err := st2.SetAdminPassword("custom-password"); err != nil {
+		t.Fatalf("set custom password: %v", err)
+	}
+	if pw2, created2, err := st2.EnsureAdminPassword(dir2); err != nil || created2 || pw2 != "" || !st2.VerifyAdminPassword("custom-password") {
+		t.Fatalf("changed custom password must not be reset: pw=%q created=%v err=%v", pw2, created2, err)
+	}
+}
