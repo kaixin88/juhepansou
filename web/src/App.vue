@@ -39,6 +39,8 @@ const darkMode = ref(false)
 const authRequired = ref(false)
 const authenticated = ref(true)
 const passwordForced = ref(false)
+const loginDialogOpen = ref(false)
+const pendingTab = ref<Tab | null>(null)
 const passwordInput = ref('')
 const authError = ref('')
 const authLoading = ref(false)
@@ -52,6 +54,11 @@ const fixedEdition = ref(isFixedEdition())
 const desktopDataPath = ref(desktopDataDir())
 
 function goTab(tab: Tab) {
+  if (tab !== 'search' && authRequired.value && !authenticated.value) {
+    pendingTab.value = tab
+    loginDialogOpen.value = true
+    return
+  }
   activeTab.value = tab
   if (tab === 'search') bookmarkSeed.value++
 }
@@ -79,9 +86,12 @@ async function checkAuthAndUnread() {
     if (desktopMode.value) desktopDataPath.value = desktopDataDir()
     passwordForced.value = st.password_forced === true
     authRequired.value = st.admin_password_enabled
-    authenticated.value = st.authenticated
+    authenticated.value = st.authenticated || !st.admin_password_enabled
     if (st.desktop && !st.authenticated) clearDesktopToken()
-    if (st.admin_password_enabled && !st.authenticated) return
+    if (authRequired.value && !authenticated.value) {
+      unreadCount.value = 0
+      return
+    }
     const linksRes = await apiFetch<{ has_update_total?: number }>('/api/console/subscriptions/links')
     unreadCount.value = linksRes.has_update_total || 0
   } catch (e) {
@@ -106,8 +116,13 @@ async function submitLogin() {
     })
     if (res?.desktop_token) setDesktopToken(res.desktop_token)
     passwordInput.value = ''
-    authRequired.value = true
+    authError.value = ''
     authenticated.value = true
+    loginDialogOpen.value = false
+    if (pendingTab.value) {
+      activeTab.value = pendingTab.value
+      pendingTab.value = null
+    }
     await checkAuthAndUnread()
   } catch (e: any) {
     authError.value = e?.message || '登录失败'
@@ -124,16 +139,32 @@ async function logout() {
   }
   if (desktopMode.value) clearDesktopToken()
   authenticated.value = false
+  loginDialogOpen.value = false
+  pendingTab.value = null
+  unreadCount.value = 0
+  activeTab.value = 'search'
+}
+
+function openLogin() {
+  authError.value = ''
+  loginDialogOpen.value = true
+}
+
+function closeLogin() {
+  loginDialogOpen.value = false
+  pendingTab.value = null
+  authError.value = ''
 }
 
 function handleAuthRequired() {
-  authRequired.value = true
   authenticated.value = false
+  loginDialogOpen.value = true
 }
 
 function handlePasswordChanged(enabled: boolean) {
   authRequired.value = enabled
   authenticated.value = true
+  loginDialogOpen.value = false
 }
 
 const navItems = computed(() => [
@@ -234,6 +265,16 @@ onMounted(() => {
           <p class="leading-relaxed">不保存任何网盘账号信息，所有保存/转存/下载操作均跳转浏览器完成。</p>
         </div>
 
+        <button
+          v-if="authRequired && !authenticated"
+          @click="openLogin"
+          class="btn-secondary w-full justify-center"
+          title="登录后可管理 API 密钥、收藏与设置"
+        >
+          <Lock class="h-4 w-4" />
+          <span>管理员登录</span>
+        </button>
+
         <div class="flex items-center gap-2">
           <button @click="toggleTheme" class="btn-secondary flex-1 justify-center" title="切换深浅色主题">
             <Sun v-if="darkMode" class="h-4 w-4 text-amber-400" />
@@ -275,6 +316,14 @@ onMounted(() => {
             <Moon v-else class="h-4 w-4 text-indigo-500" />
           </button>
           <button
+            v-if="authRequired && !authenticated"
+            @click="openLogin"
+            class="btn-ghost p-2"
+            title="管理员登录"
+          >
+            <Lock class="h-4 w-4" />
+          </button>
+          <button
             v-if="authRequired && authenticated"
             @click="logout"
             class="btn-ghost p-2"
@@ -298,6 +347,14 @@ onMounted(() => {
           </span>
         </div>
         <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <button
+            v-if="authRequired && !authenticated"
+            @click="openLogin"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20 font-medium hover:bg-amber-500/15"
+          >
+            <Lock class="h-3.5 w-3.5" />
+            管理功能未登录 · 点此登录
+          </button>
           <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 font-medium">
             <span class="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
             {{ desktopMode ? '桌面版运行中' : '服务运行中' }}
@@ -308,11 +365,11 @@ onMounted(() => {
       <!-- Page Content -->
       <main class="flex-1 px-3 sm:px-6 lg:px-8 py-4 lg:py-6 pb-24 lg:pb-8 max-w-[1440px] w-full mx-auto min-w-0">
         <SearchView
-          v-if="authenticated"
           v-show="activeTab === 'search'"
           :prefill="searchPrefill"
           :seed="mobileSearchSeed"
           :bookmark-seed="bookmarkSeed"
+          :authenticated="authenticated"
           @subscribe="goTab('subs')"
           @bookmark-saved="subsSeed++"
           @auth-required="handleAuthRequired"
@@ -362,9 +419,9 @@ onMounted(() => {
       </button>
     </nav>
 
-    <!-- Admin Password Login Overlay -->
+    <!-- Admin Password Login Dialog -->
     <div
-      v-if="authRequired && !authenticated"
+      v-if="loginDialogOpen && authRequired && !authenticated"
       class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-sm p-4"
     >
       <div class="glass-card w-full max-w-sm rounded-3xl p-6 space-y-4 bg-white dark:bg-slate-900">
@@ -374,10 +431,13 @@ onMounted(() => {
               <Lock class="h-5 w-5" />
             </div>
             <div>
-              <h2 class="font-bold text-base">管理密码验证</h2>
-              <p class="text-xs text-slate-500 dark:text-slate-400">控制台已启用管理密码保护</p>
+              <h2 class="font-bold text-base">管理员登录</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">搜索无需登录；API 密钥、收藏、设置等管理功能需要登录</p>
             </div>
           </div>
+          <button type="button" @click="closeLogin" class="btn-ghost p-1.5" title="关闭">
+            <X class="h-4 w-4" />
+          </button>
         </div>
         <form @submit.prevent="submitLogin" class="space-y-3">
           <input
@@ -391,7 +451,7 @@ onMounted(() => {
           <p v-if="authError" class="text-xs text-rose-500">{{ authError }}</p>
           <button type="submit" :disabled="authLoading" class="btn-primary w-full py-2.5">
             <RefreshCw v-if="authLoading" class="h-4 w-4 animate-spin" />
-            <span>{{ authLoading ? '验证中...' : '进入控制台' }}</span>
+            <span>{{ authLoading ? '验证中...' : '登录' }}</span>
           </button>
         </form>
         <div v-if="desktopMode" class="rounded-2xl bg-indigo-500/5 dark:bg-indigo-500/10 border border-indigo-500/15 p-3 space-y-2">

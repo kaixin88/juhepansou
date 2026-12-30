@@ -37,7 +37,7 @@ import {
   type SourceConfigItem,
 } from '../types'
 
-const props = defineProps<{ prefill: string; seed: number; bookmarkSeed: number }>()
+const props = defineProps<{ prefill: string; seed: number; bookmarkSeed: number; authenticated: boolean }>()
 const emit = defineEmits<{ (e: 'subscribe'): void; (e: 'bookmark-saved'): void; (e: 'auth-required'): void }>()
 
 const query = ref('')
@@ -47,6 +47,10 @@ const selectedSource = ref('')
 const sourceChoices = ref<SourceConfigItem[]>([])
 
 async function loadSourceChoices() {
+  if (!props.authenticated) {
+    sourceChoices.value = []
+    return
+  }
   try {
     const res = await apiFetch<{ sources: SourceConfigItem[] }>('/api/console/sources-config')
     sourceChoices.value = (res.sources || []).filter((s) => s.enabled)
@@ -367,6 +371,10 @@ async function reverifyRow(row: ResultRow) {
 }
 
 async function loadSavedLinks() {
+  if (!props.authenticated) {
+    savedKeys.value = new Set()
+    return
+  }
   try {
     const res = await apiFetch<{ items?: Array<{ platform?: string; share_id?: string; url?: string }> }>(
       '/api/console/subscriptions/links',
@@ -436,6 +444,19 @@ watch(
     }
   },
   { immediate: true }
+)
+
+watch(
+  () => props.authenticated,
+  (ok) => {
+    if (ok) {
+      void loadSavedLinks()
+      void loadSourceChoices()
+    } else {
+      savedKeys.value = new Set()
+      sourceChoices.value = []
+    }
+  },
 )
 
 watch(sortMode, () => {

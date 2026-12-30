@@ -161,12 +161,14 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("/api/v1/subscriptions/updates", s.requireAPIKey(s.handleSubUpdates))
 	s.mux.HandleFunc("/mcp", s.requireAPIKey(s.handleMCP))
 
-	// --- Web UI Console API (session cookie required; admin password is always enabled) ---
-	s.mux.HandleFunc("/api/console/search", s.requireConsole(s.handleSearch))
-	s.mux.HandleFunc("/api/console/search/stream", s.requireConsole(s.handleSearchStream))
-	s.mux.HandleFunc("/api/console/items/", s.requireConsole(s.handleGetItem))
-	s.mux.HandleFunc("/api/console/verify", s.requireConsole(s.handleVerify))
+	// --- Web UI public read-only search (no login needed; same-origin only via CORS) ---
+	s.mux.HandleFunc("/api/console/search", s.handleSearch)
+	s.mux.HandleFunc("/api/console/search/stream", s.handleSearchStream)
+	s.mux.HandleFunc("/api/console/items/", s.handleGetItem)
+	s.mux.HandleFunc("/api/console/verify", s.handleVerify)
 	s.mux.HandleFunc("/api/console/stats", s.requireConsole(s.handleStats))
+
+	// --- Web UI Console API (session cookie required; admin password is always enabled) ---
 
 	s.mux.HandleFunc("/api/console/plugins", s.requireConsole(s.handleConsolePlugins))
 	s.mux.HandleFunc("/api/console/sources-config", s.requireConsole(s.handleSourcesConfig))
