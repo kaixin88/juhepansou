@@ -87,9 +87,8 @@ foreach ($rel in $textFiles) {
 }
 
 # 4. 交叉编译 linux amd64 + arm64，写入暂存目录 app\bin
-#    飞牛 FPK 专用二进制通过 -X main.defaultAdminPassword=true 默认启用管理密码；
-#    同时输出不带该标记的独立 Linux 二进制到 dist\，供 install.sh / Release 使用（默认免密）。
-$fnosLdflags = '-s -w -X main.defaultAdminPassword=true'
+#    飞牛 FPK 与独立 Linux 二进制使用相同构建参数，管理密码默认不启用，用户可在设置中自行开启。
+$fnosLdflags = '-s -w'
 $linuxLdflags = '-s -w'
 $saved = @{}
 foreach ($k in @('GOOS', 'GOARCH', 'CGO_ENABLED')) { $saved[$k] = [Environment]::GetEnvironmentVariable($k, 'Process') }

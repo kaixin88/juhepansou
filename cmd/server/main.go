@@ -57,22 +57,17 @@ func (m *ipv6Manager) Close() {
 	_ = m.Set(false)
 }
 
-// defaultAdminPassword is "false" for regular builds and set to "true" via
-// -ldflags -X only when building the fnOS FPK binaries. Only the fnOS edition
-// enables an admin password by default; desktop, Linux and Docker are passwordless.
-var defaultAdminPassword = "false"
-
 func main() {
 	cfg := config.Load()
 	log.Printf("[起点聚合网盘搜索] 启动中... 数据目录=%s", cfg.DataDir)
 
-	isFnOS := defaultAdminPassword == "true"
 	edition := os.Getenv("QIDIAN_EDITION")
 	if edition == "" {
 		edition = "linux"
 	}
+	isFnOS := edition == "fnos"
 	core, err := appcore.Open(cfg, appcore.Options{
-		RequireAdminPassword: isFnOS,
+		RequireAdminPassword: false,
 		Edition:              edition,
 		StagedUpdate:         os.Getenv("QIDIAN_STAGED_UPDATE") == "1",
 		DisableUpdater:       isFnOS,

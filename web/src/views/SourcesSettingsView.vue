@@ -604,11 +604,8 @@ onMounted(() => {
             <p v-else class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               当前无需登录即可访问控制台、查看完整 API 密钥并修改设置。可在此设置管理密码加强局域网访问保护，之后也能随时关闭。
             </p>
-            <p v-if="settings.admin_password_enabled && passwordForced" class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
-              飞牛 FPK 版默认强制启用管理密码且不可关闭。首次安装的初始密码为 123456，登录后请及时修改；修改密码后初始密码文件会自动删除。
-            </p>
-            <p v-else-if="settings.admin_password_enabled" class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
-              密码仅保存在本机数据库中（哈希存储）。如遗忘，可删除数据目录 qidian.db 中 settings 表的 admin_password_hash 记录后重启恢复免密。
+            <p v-if="settings.admin_password_enabled" class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
+              密码仅保存在本机数据库中（哈希存储）。如遗忘，可删除数据目录（飞牛端为 data/juhe.db，其他端为 data/qidian.db）中 settings 表的 admin_password_hash 记录后重启恢复免密。
             </p>
           </div>
         </div>

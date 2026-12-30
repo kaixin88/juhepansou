@@ -131,6 +131,7 @@ start_app() {
     log "启动聚合网盘搜索 ${TRIM_APPVER:-}：${LISTEN_HOST}:${PORT}（数据目录 ${DATA_DIR}）"
     HOST="${LISTEN_HOST}" \
         PORT="${PORT}" \
+        QIDIAN_EDITION="fnos" \
         DATA_DIR="${DATA_DIR}" \
         DB_PATH="${DATA_DIR}/juhe.db" \
         CACHE_DIR="${DATA_DIR}/cache" \
