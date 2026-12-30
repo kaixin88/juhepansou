@@ -246,7 +246,7 @@ docker build -f deploy/Dockerfile -t qidianpansou:local .
 或指定版本标签启动：
 
 ```bash
-IMAGE_TAG=1.3.0 docker compose up -d
+IMAGE_TAG=1.3.1 docker compose up -d
 ```
 
 多架构构建（本地已安装 buildx 时）：
@@ -279,7 +279,7 @@ GitHub Releases 需要上传：
 - `qidianpansou-desktop-macos-universal.zip`、`qidianpansou-desktop-macos-universal.dmg`：macOS 通用版（Intel + Apple Silicon）；
 - 源码压缩包由 GitHub 自动生成。
 
-Docker 镜像通过 GitHub Actions 使用 `GITHUB_TOKEN` 推送到 `ghcr.io/kaixin88/qidianpansou`，标签包括 `latest`（main 分支）、版本 tag（如 `1.3.0` / `v1.3.0`）与 `sha-<短哈希>`。首次发布后需确认 GHCR 包可见性为 public，NAS 匿名拉取才可用。当前 1.3.0 发布的可拉取标签包括 `latest`、`1.3.0` 与 `v1.3.0`。
+Docker 镜像通过 GitHub Actions 使用 `GITHUB_TOKEN` 推送到 `ghcr.io/kaixin88/qidianpansou`，标签包括 `latest`（main 分支）、版本 tag（如 `1.3.1` / `v1.3.1`）与 `sha-<短哈希>`。首次发布后需确认 GHCR 包可见性为 public，NAS 匿名拉取才可用。当前 1.3.1 发布的可拉取标签包括 `latest`、`1.3.1` 与 `v1.3.1`。
 
 注意事项：
 

@@ -116,7 +116,7 @@
 
 所有安装包都在 [Releases](https://github.com/kaixin88/qidianpansou/releases) 页面下载。
 
-> **fixed 版本**：如果希望使用不带在线更新、不拉取云端搜索源的特殊版本，可在 Releases 下载 **fixed** 版（如 [v1.3.0 fixed](https://github.com/kaixin88/qidianpansou/releases/tag/fixed-v1.3.0)）。fixed 版与标准版版本号同步（`v1.3.0` / `v1.3.0 fixed`），Windows 同样提供 64 位与 32 位，程序窗口标题显示 `起点聚合网盘搜索 v1.3.0 fixed`，不检测更新、不联网拉取搜索源，搜索源固定为内置的 10 个公开源。
+> **fixed 版本**：如果希望使用不带在线更新、不拉取云端搜索源的特殊版本，可在 Releases 下载 **fixed** 版（如 [v1.3.1 fixed](https://github.com/kaixin88/qidianpansou/releases/tag/fixed-v1.3.1)）。fixed 版与标准版版本号同步（`v1.3.1` / `v1.3.1 fixed`），Windows 同样提供 64 位与 32 位，程序窗口标题显示 `起点聚合网盘搜索 v1.3.1 fixed`，不检测更新、不联网拉取搜索源，搜索源固定为内置的 10 个公开源。
 
 **Windows 使用说明**
 
