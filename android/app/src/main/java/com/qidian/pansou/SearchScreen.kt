@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,6 +41,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +60,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 
 private val BrandIndigo = Color(0xFF4F46E5)
 private val BrandIndigoDark = Color(0xFF4338CA)
@@ -69,10 +75,33 @@ fun SearchScreen(
     onSearch: () -> Unit,
     onClear: () -> Unit,
     onCancel: () -> Unit,
-    onRetryBackend: () -> Unit
+    onRetryBackend: () -> Unit,
+    onCheckUpdate: () -> Unit,
+    onInstallUpdate: () -> Unit,
+    onRetryUpdate: () -> Unit,
+    onDismissUpdate: () -> Unit,
+    onNoticeShown: () -> Unit,
+    onHostResume: () -> Unit
 ) {
     val context = LocalContext.current
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) onHostResume()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(state.notice) {
+        val notice = state.notice
+        if (notice != null) {
+            Toast.makeText(context, notice, Toast.LENGTH_SHORT).show()
+            onNoticeShown()
+        }
+    }
 
     fun openUrl(url: String) {
         runCatching {
@@ -109,8 +138,20 @@ fun SearchScreen(
                 onQueryChange = onQueryChange,
                 onSearch = onSearch,
                 onClear = onClear,
-                onCancel = onCancel
+                onCancel = onCancel,
+                onCheckUpdate = onCheckUpdate
             )
+        }
+
+        if (state.update.visible) {
+            item("update") {
+                UpdateCard(
+                    update = state.update,
+                    onInstall = onInstallUpdate,
+                    onRetry = onRetryUpdate,
+                    onDismiss = onDismissUpdate
+                )
+            }
         }
 
         if (state.backendError != null) {
@@ -209,7 +250,8 @@ private fun SearchHeader(
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
     onClear: () -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
+    onCheckUpdate: () -> Unit
 ) {
     val focusManager = LocalFocusManager.current
     Box(
@@ -234,7 +276,7 @@ private fun SearchHeader(
                         .clip(CircleShape)
                 )
                 Spacer(Modifier.width(10.dp))
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text(
                         text = "起点聚合网盘搜索",
                         color = Color.White,
@@ -246,6 +288,22 @@ private fun SearchHeader(
                         text = "简单搜索，快速找到想要的资源",
                         color = Color.White.copy(alpha = 0.80f),
                         fontSize = 11.sp
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+                val updateBusy = state.update.checking || state.update.downloading || state.update.ready
+                Surface(
+                    onClick = onCheckUpdate,
+                    enabled = !updateBusy,
+                    shape = RoundedCornerShape(50),
+                    color = Color.White.copy(alpha = if (updateBusy) 0.10f else 0.20f)
+                ) {
+                    Text(
+                        text = if (state.update.checking) "检查中" else "检查更新",
+                        color = Color.White.copy(alpha = if (updateBusy) 0.65f else 1f),
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                     )
                 }
             }
@@ -495,6 +553,146 @@ private fun LoadingCard(text: String) {
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.Medium
             )
+        }
+    }
+}
+
+@Composable
+private fun UpdateCard(
+    update: UpdateUiState,
+    onInstall: () -> Unit,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val hasError = update.error != null
+    val title = when {
+        hasError -> "更新下载失败"
+        update.ready -> "新版本 ${update.versionLabel} 已就绪".trim()
+        update.versionLabel.isNotBlank() -> "发现新版本 ${update.versionLabel}"
+        else -> "发现新版本"
+    }
+    val subtitle = when {
+        hasError -> update.error.orEmpty()
+        update.ready -> "安装包已下载完成，点击安装即可升级"
+        update.awaitingPermission -> "请在系统设置中允许安装未知应用，返回后继续"
+        update.progress <= 0 -> "正在测速并选择最快下载节点…"
+        else -> "正在下载更新 ${update.progress}%"
+    }
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = Color(0xFFF0F7FF),
+        border = BorderStroke(1.dp, Color(0xFFBFDBFE)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(Brush.linearGradient(listOf(BrandIndigo, BrandCyan))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_update),
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        color = Color(0xFF111827),
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = subtitle,
+                        color = if (hasError) Color(0xFFB91C1C) else Color(0xFF64748B),
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.size(30.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_close),
+                        contentDescription = "忽略此版本",
+                        tint = Color(0xFF94A3B8),
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+            }
+
+            if (update.downloading) {
+                Spacer(Modifier.height(10.dp))
+                val fraction = (update.progress.coerceIn(0, 100)) / 100f
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xFFDBEAFE))
+                ) {
+                    if (fraction > 0f) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(fraction)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(50))
+                                .background(Brush.horizontalGradient(listOf(BrandIndigo, BrandCyan)))
+                        )
+                    }
+                }
+            }
+
+            if (hasError) {
+                Spacer(Modifier.height(10.dp))
+                Surface(
+                    onClick = onRetry,
+                    shape = RoundedCornerShape(10.dp),
+                    color = BrandIndigo
+                ) {
+                    Text(
+                        text = "重试",
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
+                    )
+                }
+            } else if (update.ready) {
+                Spacer(Modifier.height(10.dp))
+                Surface(
+                    onClick = onInstall,
+                    enabled = !update.awaitingPermission,
+                    shape = RoundedCornerShape(11.dp),
+                    color = BrandIndigo,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(38.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = if (update.awaitingPermission) "等待授权…" else "立即安装",
+                            color = Color.White,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
         }
     }
 }

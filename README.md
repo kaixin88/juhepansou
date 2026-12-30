@@ -51,7 +51,7 @@
 | 🔎 **多源聚合** | 默认启用 10 个公开搜索源，一次搜索汇总多个来源，自动去重并按优先级排序 |
 | ✅ **逐条验活** | 结果逐条检测链接，确认可用才展示；失效或无法确认的不出现在结果中 |
 | 🖥️ **全平台** | Windows 10/11（64 位 / 32 位）、macOS（Intel / Apple Silicon 通用）、飞牛 fnOS、Docker / 各种 NAS、Linux systemd、Android 8.0+ |
-| 📱 **Android 搜索 App** | 独立安装包约 1.2 MB，只保留搜索和打开链接，带提取码自动拼码、一键复制完整链接，不含 AI 调用与设置 |
+| 📱 **Android 搜索 App** | 独立安装包约 1.3 MB，只保留搜索和打开链接，带提取码自动拼码、一键复制完整链接，支持启动自动检查更新并测速选择最快下载节点 |
 | 🧩 **可配置搜索源** | 搜索源地址与等级放在仓库 `catalog/sources.json`，首次及每天首次打开自动多镜像检测，失败自动回退内置默认 |
 | 🔄 **多镜像加速更新** | 除飞牛外全端支持每日检测更新与一键升级，下载前在直连和多个 GitHub 镜像节点间测速并校验 SHA256 |
 | 🤖 **AI 与开放接口** | 自带 REST API、SSE 流式搜索、OpenAPI 与 MCP；默认关闭，可在「AI 调用」一键开启，方便 AI 助手直接检索和优选 |
@@ -97,7 +97,7 @@
 | --- | --- | --- |
 | **Windows 10/11（64 位 / 32 位）** | 绿色版，解压双击即用：64 位 `qidianpansou.exe`，32 位 `qidianpansou-386.exe` | 不需要 |
 | **macOS（Intel / Apple Silicon）** | 通用版 `qidianpansou.app`（zip / dmg），拖入「应用程序」 | 不需要 |
-| **Android 8.0+** | 轻量搜索 App `qidianpansou-android.apk`，约 1.2 MB，直接安装 | 不需要 |
+| **Android 8.0+** | 轻量搜索 App `qidianpansou-android.apk`，约 1.3 MB，直接安装，支持应用内自动更新 | 不需要 |
 | **飞牛 fnOS 1.2.0+** | 原生应用包 `JuhePanSearch.fpk`（飞牛端沿用「聚合网盘搜索」名称，不带「起点」），应用中心「手动安装」 | 不需要 |
 | **威联通 QTS / QuTS hero** | Container Station 粘贴 Compose，一键创建 | 不需要，自动拉取预构建镜像 |
 | **绿联 UGOS Pro** | Docker → 项目 → 粘贴 Compose，一键部署 | 不需要，自动拉取预构建镜像 |
@@ -148,10 +148,11 @@
 
 适合直接在安卓手机上搜索，无需安装 NAS 或桌面端。下载 `qidianpansou-android.apk` 安装即可，支持 Android 8.0 及以上。
 
-- 只保留搜索与打开链接，安装包约 1.2 MB，不含 AI 调用、收藏、API 密钥与设置
+- 只保留搜索与打开链接，安装包约 1.3 MB，不含 AI 调用、收藏、API 密钥与设置
 - 搜索结果自动合并分类、大小与网盘标签；带提取码的结果点击「打开」直接拼码跳转，也可点「复制链接」转发完整链接
 - 支持夸克、百度、UC、移动云盘、阿里云盘、115、123、天翼、迅雷、PikPak 等常见网盘
-- 安装包在 [Releases](https://github.com/kaixin88/qidianpansou/releases/latest) 下载（`qidianpansou-android.apk`）；如系统提示禁止安装未知来源应用，按提示允许当前浏览器或文件管理器安装即可
+- **自动更新**：打开应用自动检查 GitHub Releases 新版本，并在 GitHub 直连与三个加速镜像节点间测速，选择最快节点下载，校验大小与 SHA256 后点击「立即安装」升级（也可在右上角手动点「检查更新」）
+- 安装包在 [Releases](https://github.com/kaixin88/qidianpansou/releases/latest) 下载（`qidianpansou-android.apk`）；首次安装如系统提示禁止安装未知来源应用，按提示允许当前浏览器或文件管理器安装即可
 
 ### 飞牛 fnOS 原生安装（推荐）
 
@@ -362,7 +363,7 @@ curl -N -H "X-API-Key: ag_xxx" -H "Accept: text/event-stream" \
 | Linux 原生（install.sh） | 支持 | 支持 | 新版本写入数据目录 `bin/`，systemd 重启后自动使用新程序 |
 | Docker / NAS（威联通、绿联、群晖等） | 支持 | 支持（v1.3.0+ 镜像） | 新程序暂存在持久卷 `/app/data/bin`，容器重启后优先使用；旧镜像先 `docker compose pull && docker compose up -d` 一次即可 |
 | 飞牛 fnOS FPK | 由应用中心更新 | 不支持 | 请在飞牛应用中心检查更新或手动安装新版 FPK |
-| Android 版 | 不支持 | 不支持 | 手动下载新版 APK 覆盖安装即可，数据无需备份 |
+| Android 版 | 启动自动检测（也可手动检查） | 下载后调起系统安装器确认安装 | 直连 GitHub 与三个镜像节点测速，从最快节点下载并校验 SHA256 |
 
 ## ❓ 常见问题
 

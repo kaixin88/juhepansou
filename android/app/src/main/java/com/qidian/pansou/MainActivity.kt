@@ -22,7 +22,13 @@ class MainActivity : ComponentActivity() {
                     onSearch = vm::search,
                     onClear = vm::clearQuery,
                     onCancel = vm::cancelSearch,
-                    onRetryBackend = vm::startBackend
+                    onRetryBackend = vm::startBackend,
+                    onCheckUpdate = { vm.checkUpdate(manual = true) },
+                    onInstallUpdate = vm::installUpdate,
+                    onRetryUpdate = vm::retryUpdate,
+                    onDismissUpdate = vm::dismissUpdate,
+                    onNoticeShown = vm::onNoticeShown,
+                    onHostResume = vm::onHostResume
                 )
             }
         }
