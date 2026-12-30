@@ -154,6 +154,7 @@
    /vol1/@appdata/JuhePanSearch/data/initial_password.txt
    ```
    存储池编号可能是 `vol2`、`vol3` 等，以实际存储位置为准。
+   登录后请在「设置 → 管理密码」中修改初始密码（修改后该文件会自动删除）。若遗忘管理密码，可在 NAS 上删除 `data/juhe.db` 的 `settings` 表中 `admin_password_hash` 记录并重启服务，系统会重新生成初始密码文件。
 
 也可以在 SSH 终端用飞牛应用中心 CLI 安装：
 
