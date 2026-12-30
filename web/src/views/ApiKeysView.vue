@@ -307,7 +307,7 @@ onMounted(loadKeys)
       <div class="mt-3 flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400">
         <ShieldCheck class="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
         <span>
-          此页面仅在管理控制台内展示完整密钥（飞牛端或手动启用管理密码后需先登录）；请勿在公用设备上暴露，对外分发时建议为不同客户端分别创建独立密钥，便于单独轮换或撤销。MCP 的客户端配置与 AI 提示词可在左侧「AI 调用」一键复制。
+          此页面仅在管理控制台内展示完整密钥（启用管理密码后需先验证）；请勿在公用设备上暴露，对外分发时建议为不同客户端分别创建独立密钥，便于单独轮换或撤销。MCP 的客户端配置与 AI 提示词可在左侧「AI 调用」一键复制。
         </span>
       </div>
     </section>

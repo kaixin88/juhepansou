@@ -145,11 +145,6 @@ async function logout() {
   activeTab.value = 'search'
 }
 
-function openLogin() {
-  authError.value = ''
-  loginDialogOpen.value = true
-}
-
 function closeLogin() {
   loginDialogOpen.value = false
   pendingTab.value = null
@@ -265,16 +260,6 @@ onMounted(() => {
           <p class="leading-relaxed">不保存任何网盘账号信息，所有保存/转存/下载操作均跳转浏览器完成。</p>
         </div>
 
-        <button
-          v-if="authRequired && !authenticated"
-          @click="openLogin"
-          class="btn-secondary w-full justify-center"
-          title="登录后可管理 API 密钥、收藏与设置"
-        >
-          <Lock class="h-4 w-4" />
-          <span>管理员登录</span>
-        </button>
-
         <div class="flex items-center gap-2">
           <button @click="toggleTheme" class="btn-secondary flex-1 justify-center" title="切换深浅色主题">
             <Sun v-if="darkMode" class="h-4 w-4 text-amber-400" />
@@ -316,18 +301,10 @@ onMounted(() => {
             <Moon v-else class="h-4 w-4 text-indigo-500" />
           </button>
           <button
-            v-if="authRequired && !authenticated"
-            @click="openLogin"
-            class="btn-ghost p-2"
-            title="管理员登录"
-          >
-            <Lock class="h-4 w-4" />
-          </button>
-          <button
             v-if="authRequired && authenticated"
             @click="logout"
             class="btn-ghost p-2"
-            title="退出"
+            title="退出管理密码会话"
           >
             <LogOut class="h-4 w-4" />
           </button>
@@ -347,14 +324,6 @@ onMounted(() => {
           </span>
         </div>
         <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <button
-            v-if="authRequired && !authenticated"
-            @click="openLogin"
-            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20 font-medium hover:bg-amber-500/15"
-          >
-            <Lock class="h-3.5 w-3.5" />
-            管理功能未登录 · 点此登录
-          </button>
           <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 font-medium">
             <span class="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
             {{ desktopMode ? '桌面版运行中' : '服务运行中' }}
@@ -431,8 +400,8 @@ onMounted(() => {
               <Lock class="h-5 w-5" />
             </div>
             <div>
-              <h2 class="font-bold text-base">管理员登录</h2>
-              <p class="text-xs text-slate-500 dark:text-slate-400">搜索无需登录；API 密钥、收藏、设置等管理功能需要登录</p>
+              <h2 class="font-bold text-base">验证管理密码</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">仅管理功能需要验证；打开应用和搜索资源不需要密码</p>
             </div>
           </div>
           <button type="button" @click="closeLogin" class="btn-ghost p-1.5" title="关闭">
@@ -451,12 +420,12 @@ onMounted(() => {
           <p v-if="authError" class="text-xs text-rose-500">{{ authError }}</p>
           <button type="submit" :disabled="authLoading" class="btn-primary w-full py-2.5">
             <RefreshCw v-if="authLoading" class="h-4 w-4 animate-spin" />
-            <span>{{ authLoading ? '验证中...' : '登录' }}</span>
+            <span>{{ authLoading ? '验证中...' : '验证' }}</span>
           </button>
         </form>
         <div v-if="desktopMode" class="rounded-2xl bg-indigo-500/5 dark:bg-indigo-500/10 border border-indigo-500/15 p-3 space-y-2">
           <div class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-            桌面版默认无需管理密码，出现此页面说明已在「设置」中手动启用。请输入你设置的管理密码；若忘记密码，可打开数据目录，删除
+            管理密码仅用于保护管理功能，不影响打开应用和搜索。若忘记密码，可打开数据目录，删除
             <span class="font-semibold text-slate-700 dark:text-slate-200">qidian.db</span>
             中 settings 表的
             <span class="font-semibold text-slate-700 dark:text-slate-200">admin_password_hash</span>
@@ -468,7 +437,7 @@ onMounted(() => {
         </div>
         <div v-else class="text-[11px] text-slate-400 dark:text-slate-500 flex items-start gap-1.5">
           <X class="h-3.5 w-3.5 shrink-0 mt-0.5" />
-          <span>默认无需管理密码，出现此页面说明已在「设置」中启用。若遗忘，可删除数据目录的数据库（飞牛端为 data/juhe.db，其他端为 data/qidian.db）中 settings 表的 admin_password_hash 记录后重启服务，即可恢复免密。</span>
+          <span>管理密码仅用于保护管理功能，打开应用和搜索资源不需要密码。若遗忘，可删除数据目录的数据库（飞牛端为 data/juhe.db，其他端为 data/qidian.db）中 settings 表的 admin_password_hash 记录后重启服务，即可恢复免密。</span>
         </div>
       </div>
     </div>
