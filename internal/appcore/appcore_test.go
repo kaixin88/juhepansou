@@ -82,8 +82,8 @@ func TestOpenPasswordPolicyByPlatform(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open fnOS app: %v", err)
 	}
-	if !app.Store.HasAdminPassword() || !app.Server.ConsolePasswordEnabled() || !app.PwdCreated || len(app.InitialPwd) != 12 {
-		t.Fatalf("fnOS must generate and enforce an initial password: created=%v len=%d", app.PwdCreated, len(app.InitialPwd))
+	if !app.Store.HasAdminPassword() || !app.Server.ConsolePasswordEnabled() || !app.PwdCreated || app.InitialPwd != "123456" {
+		t.Fatalf("fnOS must install and enforce the default initial password: created=%v initial=%q", app.PwdCreated, app.InitialPwd)
 	}
 	if _, err := os.Stat(filepath.Join(fnosCfg.DataDir, store.InitialPasswordFile)); err != nil {
 		t.Fatalf("fnOS initial password file missing: %v", err)

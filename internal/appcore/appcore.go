@@ -31,10 +31,11 @@ type Options struct {
 	// DesktopAuth enables the desktop-only session header transport and CORS
 	// policy. It must only be set by the in-process desktop application.
 	DesktopAuth bool
-	// RequireAdminPassword enables the fnOS default password policy: a random
-	// initial password is generated on first start and the console can never be
-	// accessed without logging in. Only the fnOS FPK build sets this; desktop,
-	// Linux and Docker editions are passwordless unless the owner enables one.
+	// RequireAdminPassword enables the fnOS default password policy: the
+	// documented default initial password (123456) is installed on first start
+	// and the console can never be accessed without logging in. Only the fnOS
+	// FPK build sets this; desktop, Linux and Docker editions are passwordless
+	// unless the owner enables one.
 	RequireAdminPassword bool
 	// Edition identifies the runtime packaging for the updater: windows, macos,
 	// linux or docker. Empty falls back to runtime.GOOS.

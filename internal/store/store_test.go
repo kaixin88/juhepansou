@@ -237,7 +237,7 @@ func TestEnsureAdminPasswordGeneratesAndPersists(t *testing.T) {
 		t.Fatal("empty password must never pass verification without a hash")
 	}
 	pw, created, err := st.EnsureAdminPassword(dir)
-	if err != nil || !created || len(pw) != 12 {
+	if err != nil || !created || pw != DefaultInitialAdminPassword {
 		t.Fatalf("ensure: pw=%q created=%v err=%v", pw, created, err)
 	}
 	if !st.HasAdminPassword() || !st.VerifyAdminPassword(pw) || st.VerifyAdminPassword("wrong") || st.VerifyAdminPassword("") {

@@ -379,19 +379,23 @@ func (s *Store) VerifyAdminPassword(plain string) bool {
 }
 
 // InitialPasswordFile is the file name under the data directory that holds the
-// auto-generated first-run admin password until the user changes it.
+// default first-run admin password until the user changes it.
 const InitialPasswordFile = "initial_password.txt"
+
+// DefaultInitialAdminPassword is the documented first-run password for the
+// fnOS edition. Users are expected to change it after the first login.
+const DefaultInitialAdminPassword = "123456"
 
 // EnsureAdminPassword makes sure the console is always protected by an admin
 // password. If no password is configured yet (fresh install or upgrade from a
-// passwordless version), it generates a random initial password, stores its
-// bcrypt hash and writes the plaintext to <dataDir>/initial_password.txt (0600)
-// so the local NAS owner can read it once and change it after login.
+// passwordless version), it installs the documented default password, stores
+// its bcrypt hash and writes the plaintext to <dataDir>/initial_password.txt
+// (0600) so the local NAS owner can read it and change it after login.
 func (s *Store) EnsureAdminPassword(dataDir string) (initial string, created bool, err error) {
 	if s.AdminPasswordHash() != "" {
 		return "", false, nil
 	}
-	initial = randomPassword(12)
+	initial = DefaultInitialAdminPassword
 	if err := s.SetAdminPassword(initial); err != nil {
 		return "", false, err
 	}
@@ -416,18 +420,6 @@ func ClearInitialPasswordFile(dataDir string) {
 		return
 	}
 	_ = os.Remove(filepath.Join(dataDir, InitialPasswordFile))
-}
-
-const passwordAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"
-
-func randomPassword(n int) string {
-	b := make([]byte, n)
-	_, _ = rand.Read(b)
-	out := make([]byte, n)
-	for i := 0; i < n; i++ {
-		out[i] = passwordAlphabet[int(b[i])%len(passwordAlphabet)]
-	}
-	return string(out)
 }
 
 func (s *Store) GetOrCreateSessionSecret() (string, error) {

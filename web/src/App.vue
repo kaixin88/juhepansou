@@ -408,7 +408,7 @@ onMounted(() => {
         </div>
         <div v-else class="text-[11px] text-slate-400 dark:text-slate-500 flex items-start gap-1.5">
           <X class="h-3.5 w-3.5 shrink-0 mt-0.5" />
-          <span>仅飞牛 FPK 版默认启用管理密码，初始密码见应用数据目录 initial_password.txt 或应用日志；其他端默认免密，可手动设置。若遗忘，可在数据目录删除 data/qidian.db 的 settings 表中 admin_password_hash 记录并重启服务，飞牛端会重新生成初始密码文件。</span>
+          <span>仅飞牛 FPK 版默认启用管理密码，初始密码为 123456，首次登录后请在「设置」中修改；其他端默认免密，可手动设置。若遗忘，可在数据目录删除数据库（飞牛端为 data/juhe.db，其他端为 data/qidian.db）的 settings 表中 admin_password_hash 记录并重启服务，飞牛端会重新生成初始密码文件（123456）。</span>
         </div>
       </div>
     </div>

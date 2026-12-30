@@ -14,7 +14,7 @@
 - 零登录、零 Cookie：不保存任何网盘账号，不调用用户 Cookie。
 - 服务端只提供链接与提取码，保存/转存/下载由用户在浏览器中完成。
 - 链接检测仅做匿名访问，不绕过验证码或反爬机制。
-- `/api/v1/*` 与 `/mcp` 始终要求 API Key；控制台鉴权按平台区分：仅飞牛 FPK 版默认启用并强制管理密码（首次启动自动生成初始密码，见 `data/initial_password.txt` 或启动日志，不可关闭），Windows / macOS 桌面版、Docker 与独立 Linux 二进制默认免密、可在设置中自由启用或关闭；`/mcp` 另受 AI 调用开关控制（默认关闭），REST API 不受该开关影响；HTTP 默认仅监听 IPv4，IPv6 需在设置中显式开启。
+- `/api/v1/*` 与 `/mcp` 始终要求 API Key；控制台鉴权按平台区分：仅飞牛 FPK 版默认启用并强制管理密码（首次启动使用默认初始密码 123456，同时写入 `data/initial_password.txt` 与启动日志，不可关闭，首次登录后请修改），Windows / macOS 桌面版、Docker 与独立 Linux 二进制默认免密、可在设置中自由启用或关闭；`/mcp` 另受 AI 调用开关控制（默认关闭），REST API 不受该开关影响；HTTP 默认仅监听 IPv4，IPv6 需在设置中显式开启。
 
 ---
 
@@ -189,7 +189,7 @@ POST       /api/console/update/apply            # 下载校验并安装更新（
 
 完整的参数与响应结构见 `GET /openapi.json`。
 
-鉴权策略补充：`cmd/server/main.go` 默认 `defaultAdminPassword = "false"`，飞牛 FPK 构建时通过 `-ldflags "-X main.defaultAdminPassword=true"` 打开强制密码；`appcore.Open` 在强制模式下生成初始密码并写 `initial_password.txt`，在非飞牛端则从不自动设密，且会把 1.0.x 遗留的自动初始密码（存在 `initial_password.txt`）自动清理为免密，用户自行修改过的密码则保留。桌面端鉴权补充：桌面模式（`appcore.Options{DesktopAuth: true}`）下 `/api/auth/status` 返回 `desktop: true`，默认 `admin_password_enabled: false`（免密）；如用户手动启用密码，`/api/auth/login` 除设置会话 Cookie 外额外返回 `desktop_token`，后续请求可用 `X-Qidian-Desktop-Session` 请求头携带该令牌。该请求头仅在桌面端启用时被接受，普通服务端部署不会识别它；桌面端 CORS 仅允许 Wails WebView 来源（`http://wails.localhost`、`https://wails.localhost`、`wails://wails`），其他网页 Origin 的跨源请求与写操作均被拒绝。
+鉴权策略补充：`cmd/server/main.go` 默认 `defaultAdminPassword = "false"`，飞牛 FPK 构建时通过 `-ldflags "-X main.defaultAdminPassword=true"` 打开强制密码；`appcore.Open` 在强制模式下设置默认初始密码 `123456` 并写 `initial_password.txt`，在非飞牛端则从不自动设密，且会把 1.0.x 遗留的自动初始密码（存在 `initial_password.txt`）自动清理为免密，用户自行修改过的密码则保留。桌面端鉴权补充：桌面模式（`appcore.Options{DesktopAuth: true}`）下 `/api/auth/status` 返回 `desktop: true`，默认 `admin_password_enabled: false`（免密）；如用户手动启用密码，`/api/auth/login` 除设置会话 Cookie 外额外返回 `desktop_token`，后续请求可用 `X-Qidian-Desktop-Session` 请求头携带该令牌。该请求头仅在桌面端启用时被接受，普通服务端部署不会识别它；桌面端 CORS 仅允许 Wails WebView 来源（`http://wails.localhost`、`https://wails.localhost`、`wails://wails`），其他网页 Origin 的跨源请求与写操作均被拒绝。
 
 ---
 

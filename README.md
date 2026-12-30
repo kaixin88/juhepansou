@@ -71,7 +71,7 @@
 ## 🚀 快速上手
 
 1. 到 [GitHub Releases](https://github.com/kaixin88/qidianpansou/releases/latest) 下载对应安装包：Windows 选 `qidianpansou.exe`（64 位）或 `qidianpansou-386.exe`（32 位）；macOS 选 `.dmg` 或 `.zip`；飞牛选 `JuhePanSearch.fpk`；NAS 用 Docker Compose；Linux 用一键脚本。
-2. **Windows / macOS 桌面版**解压或安装后直接双击打开，免安装、默认无密码；**飞牛 FPK** 安装后从应用中心打开，首次用初始密码登录；**Docker / Linux** 部署后在浏览器访问对应地址。
+2. **Windows / macOS 桌面版**解压或安装后直接双击打开，免安装、默认无密码；**飞牛 FPK** 安装后从应用中心打开，首次用初始密码 `123456` 登录；**Docker / Linux** 部署后在浏览器访问对应地址。
 3. 在搜索框输入想找的内容，例如「两京十五日」「考研数学」「PS 教程」，结果会逐条检测，可用链接逐行显示。
 4. 点击标题打开网盘页面（桌面版自动调用系统默认浏览器），提取码已自动带入并复制，再保存到自己的网盘。
 5. 有用的分享可以收藏；也可以在「分享收藏」粘贴分享链接，之后有更新会提醒。
@@ -149,12 +149,11 @@
 2. 打开飞牛「应用中心 → 手动安装」，选择 `.fpk` 文件安装；
 3. 如果弹出「安装文件校验失败 / 第三方应用」提示，选择 **继续安装** 即可；
 4. 安装完成后从桌面「聚合网盘搜索」打开，或浏览器访问 `http://<NAS-IP>:8520/`；
-5. 首次启动的初始管理密码在应用数据目录的 `initial_password.txt`，常见路径为：
+5. 首次打开使用初始管理密码 `123456` 登录，登录后请在「设置 → 管理密码」中修改。初始密码同时记录在应用数据目录的 `initial_password.txt`，常见路径为：
    ```text
    /vol1/@appdata/JuhePanSearch/data/initial_password.txt
    ```
-   存储池编号可能是 `vol2`、`vol3` 等，以实际存储位置为准。
-   登录后请在「设置 → 管理密码」中修改初始密码（修改后该文件会自动删除）。若遗忘管理密码，可在 NAS 上删除 `data/juhe.db` 的 `settings` 表中 `admin_password_hash` 记录并重启服务，系统会重新生成初始密码文件。
+   存储池编号可能是 `vol2`、`vol3` 等，以实际存储位置为准。若遗忘管理密码，可在 NAS 上删除 `data/juhe.db` 的 `settings` 表中 `admin_password_hash` 记录并重启服务，系统会重新生成初始密码文件（初始密码 `123456`）。
 
 也可以在 SSH 终端用飞牛应用中心 CLI 安装：
 
@@ -375,7 +374,7 @@ sudo systemctl start qidianpansou
 <details>
 <summary><b>为什么只有飞牛版要求登录？初始密码在哪？</b></summary>
 
-为了通过飞牛应用中心审核并保护 NAS 上的服务，飞牛 FPK 版首次启动会自动生成 12 位随机初始密码，并写入应用数据目录的 `initial_password.txt`（权限 600，常见路径 `/vol1/@appdata/JuhePanSearch/data/`），默认启用且不可关闭。Windows / macOS / 桌面版、Docker 与 Linux 原生版默认**无需密码**，需要时可在「设置 → 管理密码」中自行设置或关闭；启用后密码以哈希形式保存在本机数据库中。
+为了通过飞牛应用中心审核并保护 NAS 上的服务，飞牛 FPK 版首次启动使用默认初始密码 `123456`（同时写入应用数据目录的 `initial_password.txt`，权限 600，常见路径 `/vol1/@appdata/JuhePanSearch/data/`），默认启用且不可关闭，首次登录后请及时修改。Windows / macOS / 桌面版、Docker 与 Linux 原生版默认**无需密码**，需要时可在「设置 → 管理密码」中自行设置或关闭；启用后密码以哈希形式保存在本机数据库中。
 </details>
 
 <details>
