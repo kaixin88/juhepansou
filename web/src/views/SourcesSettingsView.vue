@@ -257,7 +257,7 @@ function onToggleListenIPv6(e: Event) {
   const el = e.target as HTMLInputElement
   if (el.checked) {
     const ok = window.confirm(
-      '开启后本服务会同时监听所有 IPv6 地址（包括公网 IPv6），局域网和公网 IPv6 设备都可能直接访问本服务端口，存在服务暴露风险。\n\n建议先设置管理密码（飞牛端已默认启用）并确认了解相关风险，仍要开启吗？'
+      '开启后本服务会同时监听所有 IPv6 地址（包括公网 IPv6），局域网和公网 IPv6 设备都可能直接访问本服务端口，存在服务暴露风险。\n\n建议先启用管理密码并确认了解相关风险，仍要开启吗？'
     )
     if (!ok) {
       el.checked = false
@@ -290,16 +290,36 @@ async function applyAdminPassword(password: string) {
   }
 }
 
-async function disableAdminPassword() {
-  if (!window.confirm('关闭后，局域网内任何设备无需登录即可访问控制台、查看完整 API 密钥并修改设置。确定关闭管理密码吗？')) return
+async function toggleAdminPassword(e: Event) {
+  const el = e.target as HTMLInputElement
+  if (!settings.value || savingPassword.value) {
+    el.checked = !!settings.value?.admin_password_enabled
+    return
+  }
+  const target = el.checked
+  if (!target && !window.confirm('关闭后，局域网内任何设备无需登录即可访问控制台、查看完整 API 密钥并修改设置。确定关闭管理密码吗？')) {
+    el.checked = true
+    return
+  }
   savingPassword.value = true
   try {
-    await apiFetch<{ ok: boolean }>('/api/console/admin-password', { method: 'DELETE' })
-    clearDesktopToken()
-    if (settings.value) settings.value.admin_password_enabled = false
-    emit('password-changed', false)
-    showToast('已关闭管理密码，当前免密访问')
+    const res = await apiFetch<{ ok: boolean; admin_password_enabled: boolean; desktop_token?: string }>(
+      '/api/console/admin-password',
+      { method: 'PATCH', body: JSON.stringify({ enabled: target }) }
+    )
+    if (res.desktop_token) setDesktopToken(res.desktop_token)
+    if (settings.value) settings.value.admin_password_enabled = !!res.admin_password_enabled
+    el.checked = !!res.admin_password_enabled
+    if (res.admin_password_enabled) {
+      emit('password-changed', true)
+      showToast('管理密码已启用，默认密码 123456，请及时修改')
+    } else {
+      clearDesktopToken()
+      emit('password-changed', false)
+      showToast('已关闭管理密码，当前免密访问')
+    }
   } catch (e: any) {
+    el.checked = !!settings.value?.admin_password_enabled
     if (e instanceof AuthRequiredError) emit('auth-required')
     else showToast(e?.message || '操作失败', true)
   } finally {
@@ -602,20 +622,28 @@ onMounted(() => {
               未登录无法查看完整 API 密钥，也不能修改设置、订阅与收藏。管理密码只保护本控制台，不影响对外 API 的密钥校验。
             </p>
             <p v-else class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              当前无需登录即可访问控制台、查看完整 API 密钥并修改设置。可在此设置管理密码加强局域网访问保护，之后也能随时关闭。
+              当前无需登录即可访问控制台、查看完整 API 密钥并修改设置。可在此开启管理密码加强局域网访问保护，之后也能随时关闭。
             </p>
-            <p v-if="settings.admin_password_enabled" class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
-              密码仅保存在本机数据库中（哈希存储）。如遗忘，可删除数据目录（飞牛端为 data/juhe.db，其他端为 data/qidian.db）中 settings 表的 admin_password_hash 记录后重启恢复免密。
+            <p class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
+              开启时若未设置新密码，默认密码为 123456；开启后可在下方重新设置。密码仅保存在本机数据库中（哈希存储）。
             </p>
           </div>
         </div>
+        <label class="flex items-center gap-2.5 text-sm cursor-pointer shrink-0">
+          <span class="text-xs text-slate-500 dark:text-slate-400">{{ savingPassword ? '处理中...' : '启用管理密码' }}</span>
+          <input
+            type="checkbox"
+            :checked="settings.admin_password_enabled"
+            @change="toggleAdminPassword"
+            :disabled="savingPassword || passwordForced"
+            class="w-4 h-4 rounded shrink-0"
+          />
+        </label>
       </div>
 
-      <form @submit.prevent="submitSetPassword" class="flex flex-col sm:flex-row gap-2.5 sm:items-end">
+      <form v-if="settings.admin_password_enabled" @submit.prevent="submitSetPassword" class="flex flex-col sm:flex-row gap-2.5 sm:items-end">
         <div class="flex-1 relative">
-          <label class="block text-xs text-slate-500 mb-1">
-            {{ settings.admin_password_enabled ? '修改管理密码' : '设置管理密码' }}
-          </label>
+          <label class="block text-xs text-slate-500 mb-1">修改管理密码</label>
           <input
             v-model="newPassword"
             :type="showPassword ? 'text' : 'password'"
@@ -644,16 +672,7 @@ onMounted(() => {
         </div>
         <button type="submit" :disabled="savingPassword" class="btn-primary shrink-0 py-2.5">
           <Shield class="h-4 w-4" />
-          <span>{{ savingPassword ? '处理中...' : (settings.admin_password_enabled ? '更新密码' : '启用管理密码') }}</span>
-        </button>
-        <button
-          v-if="settings.admin_password_enabled && !passwordForced"
-          type="button"
-          @click="disableAdminPassword"
-          :disabled="savingPassword"
-          class="btn-secondary shrink-0 py-2.5"
-        >
-          <span>关闭管理密码</span>
+          <span>{{ savingPassword ? '处理中...' : '更新密码' }}</span>
         </button>
       </form>
     </section>

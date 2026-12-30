@@ -86,12 +86,13 @@ func Open(cfg config.Config, opts Options) (*App, error) {
 		}
 	}()
 
-	// Only the fnOS edition enables an admin password by default. Other
-	// platforms start passwordless; the owner can enable or disable a password
-	// in the console settings later. When upgrading non-fnOS installs from a
-	// version that auto-generated an initial password (still present as
-	// initial_password.txt), remove that auto password so the default is
-	// passwordless; explicitly changed passwords are kept.
+	// Admin password policy:
+	// - Fresh fnOS installs receive the default password (123456) in storage,
+	//   but console protection stays OFF so the first visit is passwordless.
+	//   The owner can enable it from Settings and then change the password.
+	// - Other platforms stay passwordless by default; when the owner enables
+	//   protection without setting a new password, the same default is used.
+	// - Existing explicit passwords are preserved and remain enabled.
 	var initialPwd string
 	var pwdCreated bool
 	if opts.RequireAdminPassword {
@@ -99,26 +100,64 @@ func Open(cfg config.Config, opts Options) (*App, error) {
 		if err != nil {
 			return nil, fmt.Errorf("初始化管理密码失败: %w", err)
 		}
+		if err := st.SetAdminPasswordEnabled(true); err != nil {
+			return nil, fmt.Errorf("启用管理密码保护失败: %w", err)
+		}
 		if pwdCreated {
 			log.Printf("[起点聚合网盘搜索] 已启用控制台管理密码保护（飞牛端默认），初始管理密码: %s（已写入 %s）；首次登录后请在「系统设置」中修改，修改成功后该文件会自动删除",
 				initialPwd, filepath.Join(cfg.DataDir, store.InitialPasswordFile))
 		} else {
 			log.Printf("[起点聚合网盘搜索] 控制台管理密码保护已启用（飞牛端默认）")
 		}
-	} else if st.HasAdminPassword() {
+	} else if st.GetRawSetting("admin_password_enabled") == "" {
 		initFile := filepath.Join(cfg.DataDir, store.InitialPasswordFile)
-		if _, statErr := os.Stat(initFile); statErr == nil {
-			if err := st.ClearAdminPassword(); err != nil {
-				return nil, fmt.Errorf("清理旧版初始管理密码失败: %w", err)
+		_, statErr := os.Stat(initFile)
+		hasInitialFile := statErr == nil
+		switch {
+		case st.HasAdminPassword() && hasInitialFile:
+			// Upgrading from a build that auto-generated an initial password.
+			if opts.Edition == "fnos" {
+				if err := st.SetAdminPasswordEnabled(false); err != nil {
+					return nil, fmt.Errorf("初始化管理密码状态失败: %w", err)
+				}
+				store.ClearInitialPasswordFile(cfg.DataDir)
+				log.Printf("[起点聚合网盘搜索] 管理密码保护默认关闭；默认密码已保留，可在「系统设置」中开启并修改")
+			} else {
+				if err := st.ClearAdminPassword(); err != nil {
+					return nil, fmt.Errorf("清理旧版初始管理密码失败: %w", err)
+				}
+				store.ClearInitialPasswordFile(cfg.DataDir)
+				log.Printf("[起点聚合网盘搜索] 当前平台默认无需管理密码，已移除旧版自动生成的初始密码")
+			}
+		case st.HasAdminPassword():
+			if err := st.SetAdminPasswordEnabled(true); err != nil {
+				return nil, fmt.Errorf("初始化管理密码状态失败: %w", err)
+			}
+			log.Printf("[起点聚合网盘搜索] 控制台已启用自定义管理密码")
+		default:
+			if opts.Edition == "fnos" {
+				if err := st.SetAdminPassword(store.DefaultInitialAdminPassword); err != nil {
+					return nil, fmt.Errorf("写入默认管理密码失败: %w", err)
+				}
+			}
+			if err := st.SetAdminPasswordEnabled(false); err != nil {
+				return nil, fmt.Errorf("初始化管理密码状态失败: %w", err)
 			}
 			store.ClearInitialPasswordFile(cfg.DataDir)
-			log.Printf("[起点聚合网盘搜索] 当前平台默认无需管理密码，已移除旧版自动生成的初始密码")
-		} else {
-			log.Printf("[起点聚合网盘搜索] 控制台已启用自定义管理密码")
+			if opts.Edition == "fnos" {
+				log.Printf("[起点聚合网盘搜索] 已写入默认管理密码，管理密码保护默认关闭；可在「系统设置」中开启并修改")
+			} else {
+				log.Printf("[起点聚合网盘搜索] 当前平台默认无需管理密码，控制台可直接访问")
+			}
 		}
-	} else {
+	} else if st.AdminPasswordEnabled() && !st.HasAdminPassword() {
+		// Corrupted or manually cleared hash while the switch is on: restore the
+		// default so the console does not end up in a locked, unreachable state.
+		if err := st.SetAdminPassword(store.DefaultInitialAdminPassword); err != nil {
+			return nil, fmt.Errorf("恢复默认管理密码失败: %w", err)
+		}
 		store.ClearInitialPasswordFile(cfg.DataDir)
-		log.Printf("[起点聚合网盘搜索] 当前平台默认无需管理密码，控制台可直接访问")
+		log.Printf("[起点聚合网盘搜索] 管理密码哈希缺失，已恢复默认管理密码，请登录后在「系统设置」中修改")
 	}
 
 	defaultKey, err := st.EnsureDefaultAPIKey(cfg.APIKeyOverride)

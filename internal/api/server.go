@@ -86,7 +86,7 @@ func (s *Server) SetFixedEdition(fixed bool) { s.fixedEdition = fixed }
 // ConsolePasswordEnabled reports whether the console currently requires a
 // password login (either a configured password or the fnOS forced policy).
 func (s *Server) ConsolePasswordEnabled() bool {
-	return s.store != nil && (s.store.AdminPasswordHash() != "" || s.requireAdminPassword)
+	return s.store != nil && (s.store.AdminPasswordEnabled() || s.requireAdminPassword)
 }
 
 // EnableDesktopAuth switches console authentication to also accept the signed
@@ -242,7 +242,7 @@ func (s *Server) setCORSHeaders(w http.ResponseWriter) {
 	}
 	w.Header().Set("Access-Control-Allow-Origin", origin)
 	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Key, Mcp-Protocol-Version")
-	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 }
 
 // isDesktopWebViewOrigin reports whether origin is the Wails WebView of the
@@ -265,7 +265,7 @@ func (s *Server) setDesktopCORSHeaders(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", origin)
 	w.Header().Add("Vary", "Origin")
 	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Key, Mcp-Protocol-Version, Mcp-Session-Id, "+desktopSessionHeader)
-	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 }
 
 // sameOrigin reports whether a browser-initiated request originates from the
@@ -342,15 +342,14 @@ func (s *Server) requireConsole(next http.HandlerFunc) http.HandlerFunc {
 				return
 			}
 		}
+		enabled := s.requireAdminPassword || s.store.AdminPasswordEnabled()
+		if !enabled {
+			next(w, r)
+			return
+		}
 		hash := s.store.AdminPasswordHash()
 		if hash == "" {
-			// Only the fnOS edition requires a password; on other platforms an
-			// empty hash means the owner left the console passwordless.
-			if s.requireAdminPassword {
-				writeJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "需要管理密码登录", "auth_required": true})
-				return
-			}
-			next(w, r)
+			writeJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "需要管理密码登录", "auth_required": true})
 			return
 		}
 		if !s.isAdminSessionValid(r, hash) {
@@ -471,13 +470,10 @@ func (s *Server) handleOpenAPI(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleAuthStatus(w http.ResponseWriter, r *http.Request) {
 	hash := s.store.AdminPasswordHash()
-	enabled := hash != "" || s.requireAdminPassword
-	authed := false
-	if hash != "" {
+	enabled := s.requireAdminPassword || s.store.AdminPasswordEnabled()
+	authed := !enabled
+	if enabled && hash != "" {
 		authed = s.isAdminSessionValid(r, hash)
-	} else if !s.requireAdminPassword {
-		// Passwordless mode on desktop / Linux / Docker: console is open.
-		authed = true
 	}
 	settings, _ := s.store.GetSettings()
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -496,7 +492,7 @@ func (s *Server) handleAuthLogin(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "method not allowed"})
 		return
 	}
-	if s.store.AdminPasswordHash() == "" && !s.requireAdminPassword {
+	if !s.requireAdminPassword && !s.store.AdminPasswordEnabled() {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "当前未启用管理密码，无需登录"})
 		return
 	}
@@ -839,6 +835,55 @@ func (s *Server) handleSetAdminPassword(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 		if err := s.store.SetAdminPassword(pw); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		if err := s.store.SetAdminPasswordEnabled(true); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		store.ClearInitialPasswordFile(s.cfg.DataDir)
+		token := s.signSession(s.store.AdminPasswordHash())
+		s.setSessionCookie(w, r, token)
+		resp := map[string]any{"ok": true, "admin_password_enabled": true}
+		if s.desktopAuth {
+			resp["desktop_token"] = token
+		}
+		writeJSON(w, http.StatusOK, resp)
+	case http.MethodPatch:
+		var body struct {
+			Enabled *bool `json:"enabled"`
+		}
+		if err := decodeJSONBody(w, r, &body); err != nil || body.Enabled == nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "缺少 enabled 参数"})
+			return
+		}
+		if !*body.Enabled {
+			if s.requireAdminPassword {
+				writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "飞牛端默认启用管理密码，不可关闭"})
+				return
+			}
+			if err := s.store.SetAdminPasswordEnabled(false); err != nil {
+				writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
+				return
+			}
+			http.SetCookie(w, &http.Cookie{
+				Name:     sessionCookieName,
+				Value:    "",
+				Path:     "/",
+				HttpOnly: true,
+				MaxAge:   -1,
+			})
+			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "admin_password_enabled": false})
+			return
+		}
+		if s.store.AdminPasswordHash() == "" {
+			if err := s.store.SetAdminPassword(store.DefaultInitialAdminPassword); err != nil {
+				writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
+				return
+			}
+		}
+		if err := s.store.SetAdminPasswordEnabled(true); err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
 			return
 		}

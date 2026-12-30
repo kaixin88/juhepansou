@@ -447,6 +447,46 @@ func TestMCPFeatureSwitchAndProtocol(t *testing.T) {
 	}
 }
 
+func TestAdminPasswordToggleUsesDefaultAndKeepsHash(t *testing.T) {
+	s, st := newAuthTestServer(t)
+	handler := s.requireConsole(s.handleSetAdminPassword)
+
+	req := httptest.NewRequest("PATCH", "http://nas.local:8080/api/console/admin-password", strings.NewReader(`{"enabled":true}`))
+	req.Host = "nas.local:8080"
+	rr := httptest.NewRecorder()
+	handler(rr, req)
+	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), `"admin_password_enabled":true`) {
+		t.Fatalf("enable toggle failed: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+	if !st.AdminPasswordEnabled() || !st.HasAdminPassword() || !st.VerifyAdminPassword("123456") {
+		t.Fatal("enabling without a custom password must activate the default 123456")
+	}
+	var session *http.Cookie
+	for _, c := range rr.Result().Cookies() {
+		if c.Name == sessionCookieName {
+			session = c
+		}
+	}
+	if session == nil {
+		t.Fatal("enable toggle must sign the owner in")
+	}
+
+	req = httptest.NewRequest("PATCH", "http://nas.local:8080/api/console/admin-password", strings.NewReader(`{"enabled":false}`))
+	req.Host = "nas.local:8080"
+	req.AddCookie(session)
+	rr = httptest.NewRecorder()
+	handler(rr, req)
+	if rr.Code != http.StatusOK || strings.Contains(rr.Body.String(), `"admin_password_enabled":true`) {
+		t.Fatalf("disable toggle failed: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+	if st.AdminPasswordEnabled() {
+		t.Fatal("toggle off must disable protection")
+	}
+	if !st.HasAdminPassword() || !st.VerifyAdminPassword("123456") {
+		t.Fatal("toggle off must keep the stored password for re-enabling")
+	}
+}
+
 func TestDesktopSessionHeaderOnlyWhenEnabled(t *testing.T) {
 	// Desktop-enabled server: login returns a token that authenticates console
 	// requests via the dedicated header, even without cookies or same-origin Origin.
@@ -455,6 +495,9 @@ func TestDesktopSessionHeaderOnlyWhenEnabled(t *testing.T) {
 	initial, _, err := st.EnsureAdminPassword(s.cfg.DataDir)
 	if err != nil {
 		t.Fatalf("ensure admin password: %v", err)
+	}
+	if err := st.SetAdminPasswordEnabled(true); err != nil {
+		t.Fatalf("enable admin password: %v", err)
 	}
 	body, _ := json.Marshal(map[string]string{"password": initial})
 	req := httptest.NewRequest("POST", "http://127.0.0.1:43210/api/auth/login", bytes.NewReader(body))
@@ -489,6 +532,9 @@ func TestDesktopSessionHeaderOnlyWhenEnabled(t *testing.T) {
 	netSrv, netStore := newAuthTestServer(t)
 	if _, _, err := netStore.EnsureAdminPassword(netSrv.cfg.DataDir); err != nil {
 		t.Fatalf("ensure net password: %v", err)
+	}
+	if err := netStore.SetAdminPasswordEnabled(true); err != nil {
+		t.Fatalf("enable net admin password: %v", err)
 	}
 	netToken := netSrv.signSession(netStore.AdminPasswordHash())
 	req = httptest.NewRequest("GET", "http://nas.local:8520/api/console/api-keys", nil)

@@ -295,8 +295,7 @@ func (s *Store) GetSettings() (model.AppSettings, error) {
 	if def.Pan99Level < 1 {
 		def.Pan99Level = 1
 	}
-	hash, _ := s.getRawSetting("admin_password_hash")
-	def.AdminPasswordEnabled = hash != ""
+	def.AdminPasswordEnabled = s.AdminPasswordEnabled()
 	return def, nil
 }
 
@@ -343,6 +342,23 @@ func (s *Store) HasAdminPassword() bool {
 	return s.AdminPasswordHash() != ""
 }
 
+// AdminPasswordEnabled reports whether console password protection is
+// currently turned on. A stored password hash alone does not enable
+// protection: new installs seed the default password but leave the switch off.
+func (s *Store) AdminPasswordEnabled() bool {
+	return s.GetRawSetting("admin_password_enabled") == "true"
+}
+
+// SetAdminPasswordEnabled turns console password protection on or off. The
+// stored password hash is kept when switching off so the owner can re-enable
+// protection without having to reset the password.
+func (s *Store) SetAdminPasswordEnabled(enabled bool) error {
+	if enabled {
+		return s.setRawSetting("admin_password_enabled", "true")
+	}
+	return s.setRawSetting("admin_password_enabled", "false")
+}
+
 // AdminPasswordHash returns the stored bcrypt hash ("" when no password set).
 func (s *Store) AdminPasswordHash() string {
 	h, _ := s.getRawSetting("admin_password_hash")
@@ -364,7 +380,10 @@ func (s *Store) SetAdminPassword(plain string) error {
 // ClearAdminPassword removes the configured admin password. Console protection
 // on non-fnOS platforms is optional, so the owner can turn it off explicitly.
 func (s *Store) ClearAdminPassword() error {
-	return s.setRawSetting("admin_password_hash", "")
+	if err := s.setRawSetting("admin_password_hash", ""); err != nil {
+		return err
+	}
+	return s.SetAdminPasswordEnabled(false)
 }
 
 // VerifyAdminPassword checks plain against the stored hash. When no password

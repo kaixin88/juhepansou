@@ -90,6 +90,46 @@ func TestOpenPasswordPolicyByPlatform(t *testing.T) {
 	}
 	app.Close()
 }
+func TestFnOSFreshInstallSeedsDefaultPasswordWithProtectionOff(t *testing.T) {
+	cfg := testConfig(t)
+	app, err := Open(cfg, Options{Edition: "fnos", DisableUpdater: true})
+	if err != nil {
+		t.Fatalf("open fnOS app: %v", err)
+	}
+	if !app.Store.HasAdminPassword() {
+		t.Fatal("fnOS fresh install must seed the default admin password")
+	}
+	if !app.Store.VerifyAdminPassword("123456") {
+		t.Fatal("fnOS fresh install must accept the default password 123456")
+	}
+	if app.Store.AdminPasswordEnabled() || app.Server.ConsolePasswordEnabled() {
+		t.Fatal("fnOS fresh install must start with management password protection OFF")
+	}
+	if _, err := os.Stat(filepath.Join(cfg.DataDir, store.InitialPasswordFile)); !os.IsNotExist(err) {
+		t.Fatalf("fnOS fresh install must not create initial_password.txt, stat err=%v", err)
+	}
+	if err := app.Store.SetAdminPasswordEnabled(true); err != nil {
+		t.Fatalf("enable protection: %v", err)
+	}
+	if !app.Server.ConsolePasswordEnabled() {
+		t.Fatal("console protection must turn on after enabling")
+	}
+	app.Close()
+
+	// Reopening must keep the owner's enabled state.
+	app, err = Open(cfg, Options{Edition: "fnos", DisableUpdater: true})
+	if err != nil {
+		t.Fatalf("reopen fnOS app: %v", err)
+	}
+	defer app.Close()
+	if !app.Store.AdminPasswordEnabled() || !app.Server.ConsolePasswordEnabled() {
+		t.Fatal("enabled management password must persist across restarts")
+	}
+	if !app.Store.VerifyAdminPassword("123456") {
+		t.Fatal("default password must remain until the owner changes it")
+	}
+}
+
 func TestFixedEditionHasNoUpdaterAndUsesEmbeddedSources(t *testing.T) {
 	cfg := testConfig(t)
 	app, err := Open(cfg, Options{FixedEdition: true})
