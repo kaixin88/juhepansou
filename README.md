@@ -4,9 +4,9 @@
 
 # 起点聚合网盘搜索 · Qidian PanSearch
 
-**装在 NAS 和电脑上的多网盘聚合搜索：一个搜索框，影视、学习课程、软件资料都能搜。**
+**装在 NAS、电脑和安卓手机上的多网盘聚合搜索：一个搜索框，影视、学习课程、软件资料都能搜。**
 
-*Qidian PanSearch — a self-hosted multi-cloud-drive search engine for your NAS and desktop.*
+*Qidian PanSearch — a self-hosted multi-cloud-drive search engine for your NAS, desktop and Android.*
 
 <br>
 
@@ -18,6 +18,7 @@
 ![Windows 10 / 11](https://img.shields.io/badge/Windows_10%20%2F%2011-x64%20%7C%20x86-0078D4?style=for-the-badge&logo=windows11&logoColor=white)
 ![macOS](https://img.shields.io/badge/macOS-Intel%20%7C%20Apple_Silicon-000000?style=for-the-badge&logo=apple&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-amd64%20%7C%20arm64-FCC624?style=for-the-badge&logo=linux&logoColor=black)
+![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-amd64%20%7C%20arm64-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 ![fnOS](https://img.shields.io/badge/飞牛_fnOS-FPK-111111?style=for-the-badge)
 
@@ -49,7 +50,8 @@
 | 🪶 **轻量** | Go 单二进制内嵌 Vue 3 前端，Windows 桌面版单文件约 18 MB，解压即用 |
 | 🔎 **多源聚合** | 默认启用 10 个公开搜索源，一次搜索汇总多个来源，自动去重并按优先级排序 |
 | ✅ **逐条验活** | 结果逐条检测链接，确认可用才展示；失效或无法确认的不出现在结果中 |
-| 🖥️ **全平台** | Windows 10/11（64 位 / 32 位）、macOS（Intel / Apple Silicon 通用）、飞牛 fnOS、Docker / 各种 NAS、Linux systemd |
+| 🖥️ **全平台** | Windows 10/11（64 位 / 32 位）、macOS（Intel / Apple Silicon 通用）、飞牛 fnOS、Docker / 各种 NAS、Linux systemd、Android 8.0+ |
+| 📱 **Android 搜索 App** | 独立安装包约 1.2 MB，只保留搜索和打开链接，带提取码自动拼码、一键复制完整链接，不含 AI 调用与设置 |
 | 🧩 **可配置搜索源** | 搜索源地址与等级放在仓库 `catalog/sources.json`，首次及每天首次打开自动多镜像检测，失败自动回退内置默认 |
 | 🔄 **多镜像加速更新** | 除飞牛外全端支持每日检测更新与一键升级，下载前在直连和多个 GitHub 镜像节点间测速并校验 SHA256 |
 | 🤖 **AI 与开放接口** | 自带 REST API、SSE 流式搜索、OpenAPI 与 MCP；默认关闭，可在「AI 调用」一键开启，方便 AI 助手直接检索和优选 |
@@ -70,8 +72,8 @@
 
 ## 🚀 快速上手
 
-1. 到 [GitHub Releases](https://github.com/kaixin88/qidianpansou/releases/latest) 下载对应安装包：Windows 选 `qidianpansou.exe`（64 位）或 `qidianpansou-386.exe`（32 位）；macOS 选 `.dmg` 或 `.zip`；飞牛选 `JuhePanSearch.fpk`；NAS 用 Docker Compose；Linux 用一键脚本。
-2. **Windows / macOS 桌面版**解压或安装后直接双击打开，免安装、默认无密码；**飞牛 FPK** 安装后从应用中心打开即可搜索，默认无需密码，需要时可在「设置 → 管理密码」中开启；**Docker / Linux** 部署后在浏览器访问对应地址。
+1. 到 [GitHub Releases](https://github.com/kaixin88/qidianpansou/releases/latest) 下载对应安装包：Windows 选 `qidianpansou.exe`（64 位）或 `qidianpansou-386.exe`（32 位）；macOS 选 `.dmg` 或 `.zip`；飞牛选 `JuhePanSearch.fpk`；安卓手机选 `qidianpansou-android.apk`；NAS 用 Docker Compose；Linux 用一键脚本。
+2. **Windows / macOS 桌面版**解压或安装后直接双击打开，免安装、默认无密码；**飞牛 FPK** 安装后从应用中心打开即可搜索，默认无需密码，需要时可在「设置 → 管理密码」中开启；**Android 版**安装 APK 后打开即可搜索，无需注册或登录；**Docker / Linux** 部署后在浏览器访问对应地址。
 3. 在搜索框输入想找的内容，例如「两京十五日」「考研数学」「PS 教程」，结果会逐条检测，可用链接逐行显示。
 4. 点击标题打开网盘页面（桌面版自动调用系统默认浏览器），提取码已自动带入并复制，再保存到自己的网盘。
 5. 有用的分享可以收藏；也可以在「分享收藏」粘贴分享链接，之后有更新会提醒。
@@ -95,6 +97,7 @@
 | --- | --- | --- |
 | **Windows 10/11（64 位 / 32 位）** | 绿色版，解压双击即用：64 位 `qidianpansou.exe`，32 位 `qidianpansou-386.exe` | 不需要 |
 | **macOS（Intel / Apple Silicon）** | 通用版 `qidianpansou.app`（zip / dmg），拖入「应用程序」 | 不需要 |
+| **Android 8.0+** | 轻量搜索 App `qidianpansou-android.apk`，约 1.2 MB，直接安装 | 不需要 |
 | **飞牛 fnOS 1.2.0+** | 原生应用包 `JuhePanSearch.fpk`（飞牛端沿用「聚合网盘搜索」名称，不带「起点」），应用中心「手动安装」 | 不需要 |
 | **威联通 QTS / QuTS hero** | Container Station 粘贴 Compose，一键创建 | 不需要，自动拉取预构建镜像 |
 | **绿联 UGOS Pro** | Docker → 项目 → 粘贴 Compose，一键部署 | 不需要，自动拉取预构建镜像 |
@@ -102,7 +105,7 @@
 | **极空间 / TrueNAS / Unraid / OMV** | Docker Compose 新建项目，粘贴同一份 Compose | 不需要 |
 | **任意 Linux（amd64 / arm64）** | `install.sh` 一键安装为 systemd 服务 | 不需要 |
 
-**一句话选择：** 个人电脑装 Windows / macOS 桌面版；飞牛用户优先装原生 FPK；威联通、绿联、群晖等 NAS 用户直接复制 Compose 一键部署；Linux 服务器或虚拟机用一键脚本。
+**一句话选择：** 个人电脑装 Windows / macOS 桌面版；安卓手机装 Android 搜索 App；飞牛用户优先装原生 FPK；威联通、绿联、群晖等 NAS 用户直接复制 Compose 一键部署；Linux 服务器或虚拟机用一键脚本。
 
 ### Windows / macOS 桌面版
 
@@ -140,6 +143,15 @@
 6. **自动更新**：每天首次打开自动检测 GitHub Releases（多镜像节点测速），在「设置 → 版本更新」点「立即升级」后自动下载校验、替换 `.app` 并重新打开。
 
 > 桌面版的后端服务只监听本机 `127.0.0.1`，默认优先使用固定端口 `8520`（被占用时自动回退到随机空闲端口，以「AI 调用 / API 与密钥」页面显示的地址为准），不监听局域网或公网网卡，也不提供 IPv6 公网监听选项；管理密码默认不启用，可在「设置」中自行开启或关闭。桌面版内置 MCP 服务，开启「AI 调用」后，AI 客户端可直接连接 `http://127.0.0.1:8520/mcp`（如回退随机端口，按页面实际地址填写）。
+
+### Android 版
+
+适合直接在安卓手机上搜索，无需安装 NAS 或桌面端。下载 `qidianpansou-android.apk` 安装即可，支持 Android 8.0 及以上。
+
+- 只保留搜索与打开链接，安装包约 1.2 MB，不含 AI 调用、收藏、API 密钥与设置
+- 搜索结果自动合并分类、大小与网盘标签；带提取码的结果点击「打开」直接拼码跳转，也可点「复制链接」转发完整链接
+- 支持夸克、百度、UC、移动云盘、阿里云盘、115、123、天翼、迅雷、PikPak 等常见网盘
+- 安装包在 [Releases](https://github.com/kaixin88/qidianpansou/releases/latest) 下载（`qidianpansou-android.apk`）；如系统提示禁止安装未知来源应用，按提示允许当前浏览器或文件管理器安装即可
 
 ### 飞牛 fnOS 原生安装（推荐）
 
@@ -245,6 +257,12 @@ sudo bash /tmp/qidian-install.sh uninstall
 | **管理密码登录** | **系统设置** |
 | <img src="docs/screenshots/login.png" alt="管理密码登录"> | <img src="docs/screenshots/settings.png" alt="系统设置"> |
 
+**Android 版：**
+
+<div align="center">
+<img src="docs/screenshots/android.png" width="300" alt="Android 版搜索结果">
+</div>
+
 ## 🔌 API 与 MCP
 
 到「**API 与密钥**」查看或新建密钥（下面用 `ag_xxx` 代替你的真实密钥）。`/api/v1/*` 与 `/mcp` 始终要求 API Key，与管理密码无关。
@@ -344,6 +362,7 @@ curl -N -H "X-API-Key: ag_xxx" -H "Accept: text/event-stream" \
 | Linux 原生（install.sh） | 支持 | 支持 | 新版本写入数据目录 `bin/`，systemd 重启后自动使用新程序 |
 | Docker / NAS（威联通、绿联、群晖等） | 支持 | 支持（v1.3.0+ 镜像） | 新程序暂存在持久卷 `/app/data/bin`，容器重启后优先使用；旧镜像先 `docker compose pull && docker compose up -d` 一次即可 |
 | 飞牛 fnOS FPK | 由应用中心更新 | 不支持 | 请在飞牛应用中心检查更新或手动安装新版 FPK |
+| Android 版 | 不支持 | 不支持 | 手动下载新版 APK 覆盖安装即可，数据无需备份 |
 
 ## ❓ 常见问题
 
@@ -483,6 +502,17 @@ wails build -s -skipbindings -nosyncgomod -clean -platform darwin/universal
 ```
 
 产物位于 `desktop/build/bin/qidianpansou.exe`（Windows）与 `desktop/build/bin/qidianpansou.app`（macOS）。Windows 64 位发布文件命名 `qidianpansou.exe`，32 位命名 `qidianpansou-386.exe`，应用内更新会按当前系统位数自动选择安装包。桌面版版本号定义在 `internal/version/version.go`，发版时需与其他渠道保持同一版本。更详细的目录结构、接口约定、桌面端数据目录与飞牛 FPK 打包说明见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)；AI 助手接手说明见 [AGENTS.md](AGENTS.md)。
+
+### 构建 Android 版
+
+Android 版使用 Kotlin + Jetpack Compose，直接调用搜索接口，不内置 Go 后端。需要 JDK 17、Android SDK（`compileSdk 37`）和 Gradle 9.4.1。
+
+```bash
+cd android
+gradle assembleRelease
+```
+
+产物位于 `android/app/build/outputs/apk/release/app-release.apk`；当前 release 配置使用本地 debug keystore 签名，开启 R8 代码压缩与资源收缩，并把构建产物排除在 Git 之外。更多说明见 [android/README.md](android/README.md)。
 
 ## 💖 致谢与许可
 
