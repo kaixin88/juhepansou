@@ -6,7 +6,7 @@ param(
     [string]$Fnpack = '',
     [string]$SignDir = ''
 )
-# 起点聚合网盘搜索 · 飞牛 fnOS FPK 构建脚本
+# 聚合网盘搜索 · 飞牛 fnOS FPK 构建脚本
 #
 # 用法（在任意目录）：
 #   pwsh -File .\fnos\build.ps1 -SignDir "<受控签名材料目录>"            # 正式签名构建（默认）

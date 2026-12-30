@@ -246,7 +246,7 @@ docker build -f deploy/Dockerfile -t qidianpansou:local .
 或指定版本标签启动：
 
 ```bash
-IMAGE_TAG=1.3.1 docker compose up -d
+IMAGE_TAG=1.3.2 docker compose up -d
 ```
 
 多架构构建（本地已安装 buildx 时）：
@@ -279,7 +279,7 @@ GitHub Releases 需要上传：
 - `qidianpansou-desktop-macos-universal.zip`、`qidianpansou-desktop-macos-universal.dmg`：macOS 通用版（Intel + Apple Silicon）；
 - 源码压缩包由 GitHub 自动生成。
 
-Docker 镜像通过 GitHub Actions 使用 `GITHUB_TOKEN` 推送到 `ghcr.io/kaixin88/qidianpansou`，标签包括 `latest`（main 分支）、版本 tag（如 `1.3.1` / `v1.3.1`）与 `sha-<短哈希>`。首次发布后需确认 GHCR 包可见性为 public，NAS 匿名拉取才可用。当前 1.3.1 发布的可拉取标签包括 `latest`、`1.3.1` 与 `v1.3.1`。
+Docker 镜像通过 GitHub Actions 使用 `GITHUB_TOKEN` 推送到 `ghcr.io/kaixin88/qidianpansou`，标签包括 `latest`（main 分支）、版本 tag（如 `1.3.2` / `v1.3.2`）与 `sha-<短哈希>`。首次发布后需确认 GHCR 包可见性为 public，NAS 匿名拉取才可用。当前 1.3.2 发布的可拉取标签包括 `latest`、`1.3.2` 与 `v1.3.2`。
 
 注意事项：
 
@@ -355,7 +355,7 @@ fnos/
    └─ wizard/                     # 空（无安装向导）
 ```
 
-- 构建：`pwsh -File fnos/build.ps1`，签名材料目录用 `FNOS_SIGN_DIR` 或 `-SignDir` 指定（内含 `fnpack.exe`、`developer.key`、`developer.crt`），产物输出到 `dist/JuhePanSearch.fpk`（飞牛端显示名统一为「起点聚合网盘搜索」，内部 appname `JuhePanSearch`、FPK 文件名与数据目录 `juhe.db` 为兼容旧版覆盖升级保持不变）；-NoSign 仅用于本地调试。脚本交叉编译 FPK 内二进制时传入 `-ldflags "-s -w -X main.defaultAdminPassword=true"` 以启用飞牛强制管理密码，同时输出到 `dist/qidianpansou-linux-{amd64,arm64}` 的独立 Linux 二进制**不带**该标记（默认免密）。签名材料不进入仓库、暂存目录和产物（脚本会校验包内无 `*.key`、签名包含 `META-INF/*`）。
+- 构建：`pwsh -File fnos/build.ps1`，签名材料目录用 `FNOS_SIGN_DIR` 或 `-SignDir` 指定（内含 `fnpack.exe`、`developer.key`、`developer.crt`），产物输出到 `dist/JuhePanSearch.fpk`（飞牛端沿用 `JuhePanSearch` /「聚合网盘搜索」，不带「起点」）；-NoSign 仅用于本地调试。脚本交叉编译 FPK 内二进制时传入 `-ldflags "-s -w -X main.defaultAdminPassword=true"` 以启用飞牛强制管理密码，同时输出到 `dist/qidianpansou-linux-{amd64,arm64}` 的独立 Linux 二进制**不带**该标记（默认免密）。签名材料不进入仓库、暂存目录和产物（脚本会校验包内无 `*.key`、签名包含 `META-INF/*`）。
 - 运行：`cmd/main` 以 `HOST=0.0.0.0 PORT=${TRIM_SERVICE_PORT:-8520}` 启动 `bin/juhe-pan-search-linux-<arch>`，数据在 `${TRIM_PKGVAR}/data`（`juhe.db`）、日志 `${TRIM_PKGVAR}/server.log`（≥5MB 滚动 `.1`）、`umask 077`。
 - 升级：`upgrade_init` 停进程并把数据库备份到 `${TRIM_PKGVAR}/backup`（`sqlite3` 可用时 `.backup` 为 `juhe.db.<旧版本>.bak`，否则整目录复制到 `backup/<旧版本>/`）；数据库结构迁移由程序启动时幂等完成。
 - 卸载：`uninstall_init` 仅停进程，保留 `${TRIM_PKGVAR}` 下的数据。

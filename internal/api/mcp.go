@@ -82,7 +82,7 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 			},
 			"serverInfo": map[string]any{
 				"name":    "qidianpansou",
-				"version": "1.3.1",
+				"version": "1.3.2",
 			},
 		})
 	case "ping":

@@ -27,7 +27,7 @@ go test ./...
 - Linux 发布资产：`qidianpansou-linux-amd64`、`qidianpansou-linux-arm64`
 - Windows 发布资产（每个版本都必须同时提供）：64 位 `qidianpansou.exe` + `qidianpansou-desktop-windows-amd64.zip`，32 位 `qidianpansou-386.exe` + `qidianpansou-desktop-windows-386.zip`；应用内更新按系统位数分别选择这两个 exe，工作流 `.github/workflows/desktop.yml` 已包含 `windows/amd64` 与 `windows/386` 矩阵
 - Windows fixed 版本（每个版本都必须同步构建发布，版本号与标准版相同）：通过 `-tags fixed` 构建，禁用在线更新与云端搜索源（`appcore.Options{FixedEdition:true}`），窗口标题为 `起点聚合网盘搜索 v<版本> fixed`；资产为 64 位 `qidianpansou-v<版本>-fixed-windows-64bit.exe/.zip` 与 32 位 `qidianpansou-v<版本>-fixed-windows-32bit.exe/.zip`。本地一键构建标准版 + fixed 版（Windows 64/32 共 4 个 exe 与 4 个 zip）：`pwsh -File scripts/build-windows.ps1`；fixed 版发布到独立 Release（tag `fixed-v<版本>`，标题 `起点聚合网盘搜索 v<版本> fixed`），必须设为 prerelease 以免抢占 `/releases/latest` 影响标准版在线更新
-- 飞牛应用包：Releases 中的 `JuhePanSearch.fpk`，打包脚本见 `fnos/build.ps1`（签名材料不入库）；飞牛端显示名统一为「起点聚合网盘搜索」，内部 appname `JuhePanSearch`、FPK 文件名与数据目录 `juhe.db` 为兼容旧版覆盖升级保持不变
+- 飞牛应用包：Releases 中的 `JuhePanSearch.fpk`，打包脚本见 `fnos/build.ps1`（签名材料不入库）；飞牛端沿用 `JuhePanSearch` 与「聚合网盘搜索」旧名，不带「起点」
 
 ## 开发约定
 

@@ -95,7 +95,7 @@
 | --- | --- | --- |
 | **Windows 10/11（64 位 / 32 位）** | 绿色版，解压双击即用：64 位 `qidianpansou.exe`，32 位 `qidianpansou-386.exe` | 不需要 |
 | **macOS（Intel / Apple Silicon）** | 通用版 `qidianpansou.app`（zip / dmg），拖入「应用程序」 | 不需要 |
-| **飞牛 fnOS 1.2.0+** | 原生应用包 `JuhePanSearch.fpk`（显示名为「起点聚合网盘搜索」，包名沿用 `JuhePanSearch` 兼容旧数据），应用中心「手动安装」 | 不需要 |
+| **飞牛 fnOS 1.2.0+** | 原生应用包 `JuhePanSearch.fpk`（飞牛端沿用「聚合网盘搜索」名称，不带「起点」），应用中心「手动安装」 | 不需要 |
 | **威联通 QTS / QuTS hero** | Container Station 粘贴 Compose，一键创建 | 不需要，自动拉取预构建镜像 |
 | **绿联 UGOS Pro** | Docker → 项目 → 粘贴 Compose，一键部署 | 不需要，自动拉取预构建镜像 |
 | **群晖 DSM 7.2+** | Container Manager → 项目 → 粘贴 Compose | 不需要 |
@@ -116,7 +116,7 @@
 
 所有安装包都在 [Releases](https://github.com/kaixin88/qidianpansou/releases) 页面下载。
 
-> **fixed 版本**：如果希望使用不带在线更新、不拉取云端搜索源的特殊版本，可在 Releases 下载 **fixed** 版（如 [v1.3.1 fixed](https://github.com/kaixin88/qidianpansou/releases/tag/fixed-v1.3.1)）。fixed 版与标准版版本号同步（`v1.3.1` / `v1.3.1 fixed`），Windows 同样提供 64 位与 32 位，程序窗口标题显示 `起点聚合网盘搜索 v1.3.1 fixed`，不检测更新、不联网拉取搜索源，搜索源固定为内置的 10 个公开源。
+> **fixed 版本**：如果希望使用不带在线更新、不拉取云端搜索源的特殊版本，可在 Releases 下载 **fixed** 版（如 [v1.3.2 fixed](https://github.com/kaixin88/qidianpansou/releases/tag/fixed-v1.3.2)）。fixed 版与标准版版本号同步（`v1.3.2` / `v1.3.2 fixed`），Windows 同样提供 64 位与 32 位，程序窗口标题显示 `起点聚合网盘搜索 v1.3.2 fixed`，不检测更新、不联网拉取搜索源，搜索源固定为内置的 10 个公开源。
 
 **Windows 使用说明**
 
@@ -143,12 +143,12 @@
 
 ### 飞牛 fnOS 原生安装（推荐）
 
-适用于飞牛 fnOS 1.2.0 及以上系统。飞牛端显示名统一为「起点聚合网盘搜索」；应用包名 `JuhePanSearch`、FPK 文件名 `JuhePanSearch.fpk` 与数据目录 `juhe.db` 为兼容旧版覆盖升级保持不变。
+适用于飞牛 fnOS 1.2.0 及以上系统。飞牛端应用包与桌面入口沿用 `JuhePanSearch` /「聚合网盘搜索」名称，不带「起点」，数据目录与旧版保持一致，可直接覆盖升级。
 
 1. 在 [Releases](https://github.com/kaixin88/qidianpansou/releases) 下载最新版 [`JuhePanSearch.fpk`](https://github.com/kaixin88/qidianpansou/releases/latest/download/JuhePanSearch.fpk)；
 2. 打开飞牛「应用中心 → 手动安装」，选择 `.fpk` 文件安装；
 3. 如果弹出「安装文件校验失败 / 第三方应用」提示，选择 **继续安装** 即可；
-4. 安装完成后从桌面「起点聚合网盘搜索」打开，或浏览器访问 `http://<NAS-IP>:8520/`；
+4. 安装完成后从桌面「聚合网盘搜索」打开，或浏览器访问 `http://<NAS-IP>:8520/`；
 5. 安装后打开即可直接搜索，不需要登录；点击「AI 调用」「分享收藏」「API 与密钥」「设置」等管理功能时才需要管理员登录，初始密码为 `123456`，登录后请在「设置 → 管理密码」中修改。初始密码同时记录在应用数据目录的 `initial_password.txt`，常见路径为：
    ```text
    /vol1/@appdata/JuhePanSearch/data/initial_password.txt
@@ -404,7 +404,7 @@ xattr -dr com.apple.quarantine /Applications/qidianpansou.app
 <details>
 <summary><b>飞牛安装时提示「安装文件校验失败」？</b></summary>
 
-这是飞牛应用中心对非商店渠道第三方安装包的常规提示，选择「继续安装」即可；安装包同时内置了 x86_64 与 ARM64 程序文件，会自动匹配 NAS 架构。飞牛端显示名为「起点聚合网盘搜索」，内部应用标识 `JuhePanSearch` 与数据目录 `juhe.db` 保持不变，可直接覆盖旧版升级。
+这是飞牛应用中心对非商店渠道第三方安装包的常规提示，选择「继续安装」即可；安装包同时内置了 x86_64 与 ARM64 程序文件，会自动匹配 NAS 架构。飞牛端继续使用 `JuhePanSearch` /「聚合网盘搜索」名称，不带「起点」，数据目录与旧版一致。
 </details>
 
 <details>
