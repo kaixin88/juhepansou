@@ -1,5 +1,5 @@
 #!/bin/bash
-# 聚合网盘搜索 · 飞牛 fnOS 生命周期脚本（start / stop / status）
+# 起点聚合网盘搜索 · 飞牛 fnOS 生命周期脚本（start / stop / status）
 #
 # 程序文件：${TRIM_APPDEST}/bin/juhe-pan-search-linux-<arch>（升级时会被整体替换）
 # 运行数据：${TRIM_PKGVAR}/data/juhe.db（SQLite，含设置、API Key、收藏与缓存，升级保留）
@@ -91,7 +91,7 @@ stop_app() {
         local pid
         pid="$(head -n 1 "$PID_FILE" 2>/dev/null | tr -d '[:space:]')"
         if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
-            log "停止聚合网盘搜索（pid ${pid}）"
+            log "停止起点聚合网盘搜索（pid ${pid}）"
             kill -TERM "$pid" 2>/dev/null || true
             local count=0
             while kill -0 "$pid" 2>/dev/null && [ $count -lt 10 ]; do
@@ -128,7 +128,7 @@ start_app() {
     # 已有的数据库、WAL 文件收紧权限（新建文件已由 umask 077 保证 600）
     chmod 600 "${DATA_DIR}"/juhe.db* 2>/dev/null || true
 
-    log "启动聚合网盘搜索 ${TRIM_APPVER:-}：${LISTEN_HOST}:${PORT}（数据目录 ${DATA_DIR}）"
+    log "启动起点聚合网盘搜索 ${TRIM_APPVER:-}：${LISTEN_HOST}:${PORT}（数据目录 ${DATA_DIR}）"
     HOST="${LISTEN_HOST}" \
         PORT="${PORT}" \
         DATA_DIR="${DATA_DIR}" \
@@ -143,7 +143,7 @@ start_app() {
             break
         fi
         if health_ok; then
-            log "聚合网盘搜索已就绪：http://${LISTEN_HOST}:${PORT}"
+            log "起点聚合网盘搜索已就绪：http://${LISTEN_HOST}:${PORT}"
             return 0
         fi
         sleep 1

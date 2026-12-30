@@ -1,7 +1,7 @@
 {
   ".url": {
     "JuhePanSearch.main": {
-      "title": "聚合网盘搜索",
+      "title": "起点聚合网盘搜索",
       "icon": "images/icon_{0}.png",
       "type": "url",
       "protocol": "http",
