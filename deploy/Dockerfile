@@ -49,7 +49,7 @@ RUN GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
 # ---- Stage 3: Minimal runtime image ----
 FROM ${REGISTRY}alpine:${ALPINE_VERSION}
 ARG APK_MIRROR=""
-ARG APP_VERSION=1.3.3
+ARG APP_VERSION=1.3.2
 RUN if [ -n "${APK_MIRROR}" ]; then sed -i "s#https://dl-cdn.alpinelinux.org#http://${APK_MIRROR}#g" /etc/apk/repositories; fi \
     && apk add --no-cache ca-certificates tzdata su-exec sqlite \
     && addgroup -S -g 101 app && adduser -S -D -H -u 100 -G app app \
