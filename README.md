@@ -100,12 +100,12 @@
 | **Android 8.0+** | 轻量搜索 App `qidianpansou-android.apk`，约 1.3 MB，直接安装，支持应用内自动更新 | 不需要 |
 | **飞牛 fnOS 1.2.0+** | 原生应用包 `JuhePanSearch.fpk`（飞牛端沿用「聚合网盘搜索」名称，不带「起点」），应用中心「手动安装」 | 不需要 |
 | **威联通 QTS / QuTS hero** | Container Station 粘贴 Compose，一键创建 | 不需要，自动拉取预构建镜像 |
-| **绿联 UGOS Pro** | Docker → 项目 → 粘贴 Compose，一键部署 | 不需要，自动拉取预构建镜像 |
+| **绿联 UGOS Pro** | 原生应用包（amd64 / arm64），UG Store 社区商店安装或应用中心手动安装 UPK；也可 Docker Compose 部署 | 不需要 |
 | **群晖 DSM 7.2+** | Container Manager → 项目 → 粘贴 Compose | 不需要 |
 | **极空间 / TrueNAS / Unraid / OMV** | Docker Compose 新建项目，粘贴同一份 Compose | 不需要 |
 | **任意 Linux（amd64 / arm64）** | `install.sh` 一键安装为 systemd 服务 | 不需要 |
 
-**一句话选择：** 个人电脑装 Windows / macOS 桌面版；安卓手机装 Android 搜索 App；飞牛用户优先装原生 FPK；威联通、绿联、群晖等 NAS 用户直接复制 Compose 一键部署；Linux 服务器或虚拟机用一键脚本。
+**一句话选择：** 个人电脑装 Windows / macOS 桌面版；安卓手机装 Android 搜索 App；飞牛用户优先装原生 FPK；绿联 UGOS Pro 用户可在 UG Store 社区商店安装原生 UPK；威联通、群晖等 NAS 用户直接复制 Compose 一键部署；Linux 服务器或虚拟机用一键脚本。
 
 ### Windows / macOS 桌面版
 
@@ -172,7 +172,16 @@ sudo appcenter-cli install-fpk /path/to/JuhePanSearch.fpk
 
 > 已经装过同名应用时，飞牛 `install-fpk` 可能不会覆盖旧版本。建议在应用中心里点「更新 / 手动安装」；或者先备份数据目录，卸载旧版后再安装新版，数据会保留。
 
-### 威联通 / 绿联 / 群晖等 NAS：Compose 一键部署
+### 绿联 UGOS Pro 原生安装（UG Store / UPK）
+
+适用于绿联 UGOS Pro（NAS）系统，提供 `amd64` 与 `arm64` 双架构原生安装包。UGOS 上应用由应用中心统一更新，应用内不提供在线升级。
+
+- **UG Store 社区商店**：在 UG Store 中添加应用源（或等待官方目录收录后直接搜索「起点聚合网盘搜索」），选择对应架构安装；
+- **手动安装**：在 [Releases v1.3.2](https://github.com/kaixin88/qidianpansou/releases/tag/v1.3.2) 下载对应架构的 `.upk`（`amd64_nasync_com.qidian.pansou_1.3.2.0001.upk` 或 `arm64_nasync_com.qidian.pansou_1.3.2.0001.upk`），打开「应用中心 → 手动安装」导入；
+- 安装完成后从桌面图标或应用中心打开，数据保存在 UGOS 分配给应用的 `data` 目录；默认无需管理密码，可在「设置 → 管理密码」中自行开启；
+- 社区应用源地址：`https://raw.githubusercontent.com/kaixin88/qidianpansou/main/ugos/ugstore/apps.json`。
+
+### 威联通 / 群晖等 NAS：Compose 一键部署
 
 复制下面整段 YAML，在 NAS 的 Docker 管理界面新建项目并粘贴，保存启动即可。镜像已发布到 GitHub Container Registry，支持 `linux/amd64` 与 `linux/arm64`，会自动匹配你的 NAS 架构，**不需要在 NAS 上编译**。
 

@@ -1,0 +1,45 @@
+{
+  "apps": [
+    {
+      "appname": "com.qidian.pansou",
+      "display_name": "起点聚合网盘搜索",
+      "description": "装在绿联 NAS 上的多网盘聚合搜索工具：输入关键词，同时搜索多个公开来源的网盘分享，结果集中在一个页面展示；自动检测链接是否可用，点击直接打开并自动带入提取码，支持复制链接、收藏常用分享和有更新时提醒。无需登录网盘账号，电脑和手机浏览器都能用。",
+      "subtitle": "多网盘资源聚合搜索",
+      "version": "1.3.2",
+      "upk_version": "1.3.2.0001",
+      "download_urls": {
+        "amd64": "https://github.com/kaixin88/qidianpansou/releases/download/v1.3.2/amd64_nasync_com.qidian.pansou_1.3.2.0001.upk",
+        "arm64": "https://github.com/kaixin88/qidianpansou/releases/download/v1.3.2/arm64_nasync_com.qidian.pansou_1.3.2.0001.upk"
+      },
+      "assets": [
+        {
+          "kind": "upk",
+          "platform": "amd64",
+          "url": "https://github.com/kaixin88/qidianpansou/releases/download/v1.3.2/amd64_nasync_com.qidian.pansou_1.3.2.0001.upk",
+          "file_name": "amd64_nasync_com.qidian.pansou_1.3.2.0001.upk",
+          "label": "amd64 安装包",
+          "size": 5312702,
+          "sha256": "3d8f56b6ef1f3802e3b694fc43944de85f3b125d54ad2e898e49ad9c5da249c8"
+        },
+        {
+          "kind": "upk",
+          "platform": "arm64",
+          "url": "https://github.com/kaixin88/qidianpansou/releases/download/v1.3.2/arm64_nasync_com.qidian.pansou_1.3.2.0001.upk",
+          "file_name": "arm64_nasync_com.qidian.pansou_1.3.2.0001.upk",
+          "label": "arm64 安装包",
+          "size": 4697831,
+          "sha256": "d3c9b2f26abbd5ef5e64ebda8f6c6635db8c35cbfa5147a2a3d0a8f378905cb4"
+        }
+      ],
+      "icon_url": "https://raw.githubusercontent.com/kaixin88/qidianpansou/main/ugos/ugstore/icon.png",
+      "category": "utility",
+      "platforms": ["amd64", "arm64"],
+      "homepage_url": "https://github.com/kaixin88/qidianpansou",
+      "updated_at": "2026-12-31",
+      "service_port": 8520,
+      "app_type": "native",
+      "post_install_note": "打开应用即可搜索，无需登录网盘账号；可在设置中开启管理密码保护。",
+      "release_notes": "首次上架 UGOS Pro：支持 amd64 / arm64 双架构，界面自适应，支持链接失效检测、自动带入提取码与复制链接。"
+    }
+  ]
+}
