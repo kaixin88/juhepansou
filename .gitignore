@@ -22,6 +22,11 @@ fnos/build/
 *.crt
 *.pem
 
+# 绿联 UGOS UPK 打包产物（绝不提交）
+ugos/build/
+*.upk
+!ugos/package/rootfs_common/icon.png
+
 # 编辑器与系统文件
 .idea/
 .vscode/

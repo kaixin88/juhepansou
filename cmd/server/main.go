@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"log"
 	"net"
 	"net/http"
@@ -58,19 +59,31 @@ func (m *ipv6Manager) Close() {
 }
 
 func main() {
+	portFlag := flag.Int("port", 0, "HTTP listen port (overrides PORT)")
+	flag.Parse()
+
 	cfg := config.Load()
+	if *portFlag > 0 {
+		cfg.Port = *portFlag
+	}
 	log.Printf("[起点聚合网盘搜索] 启动中... 数据目录=%s", cfg.DataDir)
 
 	edition := os.Getenv("QIDIAN_EDITION")
 	if edition == "" {
-		edition = "linux"
+		// UGOS Pro sets UGAPP_DATA_DIR for every native app process.
+		if os.Getenv("UGAPP_DATA_DIR") != "" {
+			edition = "ugos"
+		} else {
+			edition = "linux"
+		}
 	}
 	isFnOS := edition == "fnos"
+	isManagedStore := isFnOS || edition == "ugos"
 	core, err := appcore.Open(cfg, appcore.Options{
 		RequireAdminPassword: false,
 		Edition:              edition,
 		StagedUpdate:         os.Getenv("QIDIAN_STAGED_UPDATE") == "1",
-		DisableUpdater:       isFnOS,
+		DisableUpdater:       isManagedStore,
 	})
 	if err != nil {
 		log.Fatalf("%v", err)
@@ -105,7 +118,7 @@ func main() {
 	}
 	v6 := &ipv6Manager{srv: httpSrv, addr: net.JoinHostPort("::", strconv.Itoa(cfg.Port))}
 	core.Server.SetIPv6Controller(v6.Set)
-	if core.Updater != nil && !isFnOS {
+	if core.Updater != nil && !isManagedStore {
 		core.Updater.SetRestartFunc(func() {
 			go func() {
 				ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)

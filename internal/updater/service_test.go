@@ -83,6 +83,20 @@ func TestFnosEditionDisablesUpdater(t *testing.T) {
 	}
 }
 
+func TestUGOSEditionUsesStoreUpdates(t *testing.T) {
+	svc := New(Options{Edition: "ugos", Disabled: true, CurrentVersion: "1.3.2", StagedUpdate: true})
+	st := svc.Status()
+	if st.Edition != "ugos" {
+		t.Fatalf("Edition = %q, want ugos", st.Edition)
+	}
+	if st.Supported || st.AutoUpdate {
+		t.Fatalf("ugos should not support in-app updates: %+v", st)
+	}
+	if _, err := svc.Check(context.Background()); err == nil {
+		t.Fatal("Check should fail on ugos")
+	}
+}
+
 func TestOldDockerWithoutStagedUpdateNeedsManualHint(t *testing.T) {
 	svc := New(Options{Edition: "docker", CurrentVersion: "1.1.0", StagedUpdate: false})
 	st := svc.Status()

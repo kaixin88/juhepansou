@@ -129,7 +129,7 @@ func New(opts Options) *Service {
 	if s.edition == "" {
 		s.edition = normalizeEdition(runtime.GOOS)
 	}
-	if opts.Disabled {
+	if opts.Disabled && s.edition != "ugos" {
 		s.edition = "fnos"
 	}
 	if s.now == nil {
@@ -171,6 +171,8 @@ func normalizeEdition(e string) string {
 		return "docker"
 	case "fnos", "fnos-arm64":
 		return "fnos"
+	case "ugos", "ugos-arm64":
+		return "ugos"
 	default:
 		return strings.ToLower(strings.TrimSpace(e))
 	}
@@ -196,6 +198,9 @@ func (s *Service) canAutoUpdate() bool {
 
 func (s *Service) upgradeHint() string {
 	if !s.supported() {
+		if s.edition == "ugos" {
+			return "UGOS 应用由应用中心统一更新，当前版本不支持应用内升级检测。"
+		}
 		return "飞牛端由应用中心统一更新，当前版本不支持应用内升级检测。"
 	}
 	if s.canAutoUpdate() {

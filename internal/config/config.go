@@ -27,8 +27,19 @@ type Config struct {
 
 // Load reads configuration from environment variables with sensible NAS defaults.
 func Load() Config {
-	dataDir := getEnv("DATA_DIR", "./data")
-	cacheDir := getEnv("CACHE_DIR", filepath.Join(dataDir, "cache"))
+	// UGOS Pro native apps receive writable directories via UGAPP_* variables.
+	// Explicit DATA_DIR / CACHE_DIR still take precedence (Docker, Linux, tests).
+	dataDir := getEnv("DATA_DIR", "")
+	cacheDir := getEnv("CACHE_DIR", "")
+	if dataDir == "" {
+		dataDir = getEnv("UGAPP_DATA_DIR", "./data")
+		if cacheDir == "" {
+			cacheDir = getEnv("UGAPP_CACHE_DIR", filepath.Join(dataDir, "cache"))
+		}
+	}
+	if cacheDir == "" {
+		cacheDir = filepath.Join(dataDir, "cache")
+	}
 	dbPath := getEnv("DB_PATH", filepath.Join(dataDir, "qidian.db"))
 
 	return Config{
