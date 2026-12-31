@@ -524,6 +524,10 @@ gradle assembleRelease
 
 产物位于 `android/app/build/outputs/apk/release/app-release.apk`；当前 release 配置使用本地 debug keystore 签名，开启 R8 代码压缩与资源收缩，并把构建产物排除在 Git 之外。更多说明见 [android/README.md](android/README.md)。
 
+## 🔗 友情链接
+
+- <a href="https://www.dayanzai.me/" target="_blank">大眼仔旭</a>
+
 ## 💖 致谢与许可
 
 感谢每一位提交代码、完善文档和反馈问题的朋友，完整名单见 [贡献者列表](https://github.com/kaixin88/qidianpansou/graphs/contributors)。
