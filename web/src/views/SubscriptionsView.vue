@@ -358,7 +358,7 @@ onMounted(loadLinks)
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <input v-model="form.title" type="text" placeholder="标题（可选）" class="input-base min-w-0" />
         <input v-model="form.pwd" type="text" placeholder="提取码（链接带会自动识别）" class="input-base min-w-0" />
-        <input v-model="form.group" type="text" placeholder="分组（可选，如 剧集 / 软件）" class="input-base min-w-0" />
+        <input v-model="form.group" type="text" placeholder="分组名称（可选）" class="input-base min-w-0" />
       </div>
       <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
         <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">

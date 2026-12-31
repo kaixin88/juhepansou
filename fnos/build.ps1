@@ -14,12 +14,18 @@ param(
 #   也可用环境变量 FNOS_SIGN_DIR 指定签名材料目录（内含 fnpack.exe / developer.key / developer.crt）
 #   -Key / -Cert / -Fnpack 可单独覆盖；签名材料绝不复制进本仓库或输出目录。
 #
-# 产物：<项目根>\dist\<fnpack 生成的 .fpk>
+# 产物：<项目根>\dist\v<版本号>\飞牛\JuhePanSearch.fpk 与 <项目根>\dist\v<版本号>\Linux\ 独立 Linux 二进制
 
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 $Stage = Join-Path $PSScriptRoot 'build\JuhePanSearch'
 $Dist = Join-Path $Root 'dist'
+$manifestVersionLine = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'package\manifest') -Encoding UTF8 | Where-Object { $_ -match '^\s*version\s*=' } | Select-Object -First 1
+if (-not $manifestVersionLine) { throw 'manifest 缺少 version 字段' }
+$Version = ($manifestVersionLine -split '=', 2)[1].Trim()
+$VersionDir = Join-Path $Dist ("v$Version")
+$OutDir = Join-Path $VersionDir '飞牛'
+$LinuxOutDir = Join-Path $VersionDir 'Linux'
 
 function Resolve-ToolPath([string]$given, [string]$defaultDir, [string]$fileName, [string]$what) {
     if ($given) {
@@ -71,7 +77,7 @@ if (!$SkipTests) {
 
 # 3. 暂存目录：拷贝包骨架并统一为 UTF-8 无 BOM、LF
 if (Test-Path -LiteralPath $Stage) { Remove-Item -LiteralPath $Stage -Recurse -Force }
-New-Item -ItemType Directory -Force -Path $Stage, $Dist | Out-Null
+New-Item -ItemType Directory -Force -Path $Stage, $Dist, $OutDir, $LinuxOutDir | Out-Null
 Copy-Item -Path (Join-Path $PSScriptRoot 'package\*') -Destination $Stage -Recurse -Force
 foreach ($rel in @('app\bin', 'app\ui\images', 'wizard')) {
     New-Item -ItemType Directory -Force -Path (Join-Path $Stage $rel) | Out-Null
@@ -87,7 +93,8 @@ foreach ($rel in $textFiles) {
 }
 
 # 4. 交叉编译 linux amd64 + arm64，写入暂存目录 app\bin
-#    飞牛 FPK 与独立 Linux 二进制使用相同构建参数，管理密码默认不启用，用户可在设置中自行开启。
+#    飞牛 FPK 与独立 Linux 二进制使用相同构建参数；飞牛端通过 QIDIAN_EDITION=fnos
+#    默认启用管理密码保护：初始管理密码 123456，首次进入管理功能登录后可在设置中修改，打开应用和搜索无需密码。
 $fnosLdflags = '-s -w'
 $linuxLdflags = '-s -w'
 $saved = @{}
@@ -104,7 +111,7 @@ try {
         } finally { Pop-Location }
         if (!(Test-Path -LiteralPath $out -PathType Leaf)) { throw "未生成二进制：$out" }
 
-        $releaseOut = Join-Path $Dist ("qidianpansou-linux-$arch")
+        $releaseOut = Join-Path $LinuxOutDir ("qidianpansou-linux-$arch")
         Write-Host "Building standalone linux/$arch -> $releaseOut"
         Push-Location $Root
         try {
@@ -168,7 +175,7 @@ if (-not $fpk) {
     $fpk = Get-ChildItem -LiteralPath (Split-Path -Parent $Stage) -Filter '*.fpk' -File | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 }
 if (-not $fpk) { throw '没有找到 fnpack 生成的 .fpk' }
-$target = Join-Path $Dist $fpk.Name
+$target = Join-Path $OutDir $fpk.Name
 Move-Item -LiteralPath $fpk.FullName -Destination $target -Force
 
 # 7. 校验产物：签名包必须带 META-INF 三件，且绝不能包含私钥

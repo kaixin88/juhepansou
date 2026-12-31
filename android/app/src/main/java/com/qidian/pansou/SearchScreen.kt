@@ -170,10 +170,7 @@ fun SearchScreen(
         } else {
             if (!state.hasSearched && state.query.isBlank()) {
                 item("hero") {
-                    HeroEmptyState(onPick = { word ->
-                        onQueryChange(word)
-                        onSearch()
-                    })
+                    HeroEmptyState()
                 }
             }
 
@@ -285,7 +282,7 @@ private fun SearchHeader(
                         letterSpacing = 0.2.sp
                     )
                     Text(
-                        text = "简单搜索，快速找到想要的资源",
+                        text = "输入你要找的内容，快速找到结果",
                         color = Color.White.copy(alpha = 0.80f),
                         fontSize = 11.sp
                     )
@@ -352,7 +349,7 @@ private fun SearchHeader(
                             Box(contentAlignment = Alignment.CenterStart) {
                                 if (state.query.isEmpty()) {
                                     Text(
-                                        text = "搜索电影、剧集、学习资料、软件…",
+                                        text = "输入你要找的内容",
                                         color = Color(0xFFA0A7B5),
                                         fontSize = 14.sp,
                                         maxLines = 1,
@@ -424,11 +421,7 @@ private fun SearchHeader(
 }
 
 @Composable
-private fun HeroEmptyState(onPick: (String) -> Unit) {
-    val rows = listOf(
-        listOf("流浪地球", "三体", "Python教程"),
-        listOf("考研英语", "PS教程", "老友记")
-    )
+private fun HeroEmptyState() {
     Box(
         modifier = Modifier
             .padding(horizontal = 16.dp, vertical = 18.dp)
@@ -440,7 +433,7 @@ private fun HeroEmptyState(onPick: (String) -> Unit) {
                 )
             )
             .border(1.dp, Color(0xFFE3E9FF), RoundedCornerShape(24.dp))
-            .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 20.dp)
+            .padding(start = 20.dp, end = 20.dp, top = 26.dp, bottom = 26.dp)
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
@@ -466,63 +459,11 @@ private fun HeroEmptyState(onPick: (String) -> Unit) {
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "输入关键词，快速找到你想要的资源",
+                text = "在上方输入你要找的内容，点击搜索即可",
                 color = Color(0xFF6B7280),
                 fontSize = 12.sp,
                 textAlign = TextAlign.Center
             )
-            Spacer(Modifier.height(18.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "大家都在搜",
-                    color = Color(0xFF4B5563),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(Modifier.width(8.dp))
-                Box(
-                    modifier = Modifier
-                        .height(1.dp)
-                        .weight(1f)
-                        .background(Color(0xFFDDE4F5))
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                rows.forEach { row ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        row.forEach { word ->
-                            Surface(
-                                onClick = { onPick(word) },
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color.White,
-                                shadowElevation = 1.dp,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(40.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = word,
-                                        color = Color(0xFF1F2937),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(horizontal = 6.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
         }
     }
 }
@@ -773,7 +714,7 @@ private fun EmptyResultState() {
         }
         Spacer(Modifier.height(14.dp))
         Text(
-            text = "没有找到相关资源",
+            text = "没有找到相关内容",
             color = MaterialTheme.colorScheme.onBackground,
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold
@@ -842,7 +783,7 @@ private fun ResultCard(
             Spacer(Modifier.height(7.dp))
 
             Text(
-                text = item.title.ifBlank { "未命名资源" },
+                text = item.title.ifBlank { "未命名内容" },
                 color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,

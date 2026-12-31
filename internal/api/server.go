@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/kaixin88/qidianpansou/internal/aggregator"
 	"github.com/kaixin88/qidianpansou/internal/appcatalog"
@@ -52,6 +54,7 @@ type Server struct {
 	sessionSecret string
 	rateMu        sync.Mutex
 	rateMap       map[string]*ipWindow
+	setupMu       sync.Mutex
 	mux           *http.ServeMux
 	// ipv6Controller starts/stops the optional IPv6 listener when the
 	// listen_ipv6 setting changes. nil means the listener is not managed here.
@@ -147,6 +150,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("/api/v1/health", s.handleHealth)
 	s.mux.HandleFunc("/openapi.json", s.handleOpenAPI)
 	s.mux.HandleFunc("/api/auth/status", s.handleAuthStatus)
+	s.mux.HandleFunc("/api/auth/setup", s.handleAuthSetup)
 	s.mux.HandleFunc("/api/auth/login", s.handleAuthLogin)
 	s.mux.HandleFunc("/api/auth/logout", s.handleAuthLogout)
 
@@ -480,11 +484,104 @@ func (s *Server) handleAuthStatus(w http.ResponseWriter, r *http.Request) {
 		"ok":                     true,
 		"admin_password_enabled": enabled,
 		"authenticated":          authed,
+		"setup_required":         s.setupRequired(),
 		"password_forced":        s.requireAdminPassword,
 		"ai_enabled":             settings.AIEnabled,
 		"desktop":                s.desktopAuth,
 		"fixed":                  s.fixedEdition,
 	})
+}
+
+// setupRequired reports whether the first-run password setup must be completed
+// before console endpoints can be used. It only applies when protection is on
+// (always for fnOS) and no password hash has been configured yet.
+func (s *Server) setupRequired() bool {
+	if s.store == nil {
+		return false
+	}
+	return (s.requireAdminPassword || s.store.AdminPasswordEnabled()) && !s.store.HasAdminPassword()
+}
+
+// validateStrongAdminPassword enforces the managed-install password policy:
+// at least 8 characters, with both letters and digits, and within bcrypt's
+// 72-byte input limit.
+func validateStrongAdminPassword(pw string) string {
+	if utf8.RuneCountInString(pw) < 8 {
+		return "管理密码至少 8 位"
+	}
+	if len(pw) > 72 {
+		return "管理密码不能超过 72 个字符"
+	}
+	hasLetter, hasDigit := false, false
+	for _, r := range pw {
+		if unicode.IsLetter(r) {
+			hasLetter = true
+		}
+		if unicode.IsDigit(r) {
+			hasDigit = true
+		}
+	}
+	if !hasLetter || !hasDigit {
+		return "管理密码需同时包含字母和数字"
+	}
+	return ""
+}
+
+// handleAuthSetup completes the first-run secure password setup. It is only
+// available while setupRequired() is true and never exposes API keys or lets
+// an unauthenticated caller change any other setting.
+func (s *Server) handleAuthSetup(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "method not allowed"})
+		return
+	}
+	if origin := strings.TrimSpace(r.Header.Get("Origin")); origin != "" && !sameOrigin(r) {
+		writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "跨站请求被拒绝"})
+		return
+	}
+	s.setupMu.Lock()
+	defer s.setupMu.Unlock()
+	if !s.setupRequired() {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "首次设置已完成，请直接登录"})
+		return
+	}
+	if !s.allowRate("setup:"+clientIP(r, s.cfg.TrustProxy), 10) {
+		writeJSON(w, http.StatusTooManyRequests, map[string]any{"ok": false, "error": "尝试过于频繁，请稍后再试"})
+		return
+	}
+	var body struct {
+		Password string `json:"password"`
+		Confirm  string `json:"confirm"`
+	}
+	if err := decodeJSONBody(w, r, &body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid json"})
+		return
+	}
+	pw := strings.TrimSpace(body.Password)
+	if msg := validateStrongAdminPassword(pw); msg != "" {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": msg})
+		return
+	}
+	if strings.TrimSpace(body.Confirm) != "" && strings.TrimSpace(body.Confirm) != pw {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "两次输入的密码不一致"})
+		return
+	}
+	if err := s.store.SetAdminPassword(pw); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	if err := s.store.SetAdminPasswordEnabled(true); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	store.ClearInitialPasswordFile(s.cfg.DataDir)
+	token := s.signSession(s.store.AdminPasswordHash())
+	s.setSessionCookie(w, r, token)
+	resp := map[string]any{"ok": true, "admin_password_enabled": true, "authenticated": true}
+	if s.desktopAuth {
+		resp["desktop_token"] = token
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 func (s *Server) handleAuthLogin(w http.ResponseWriter, r *http.Request) {
@@ -494,6 +591,10 @@ func (s *Server) handleAuthLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	if !s.requireAdminPassword && !s.store.AdminPasswordEnabled() {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "当前未启用管理密码，无需登录"})
+		return
+	}
+	if s.setupRequired() {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "请先完成首次管理密码设置", "setup_required": true})
 		return
 	}
 	// Slow down password guessing: at most 10 attempts per minute per client IP.
@@ -833,6 +934,12 @@ func (s *Server) handleSetAdminPassword(w http.ResponseWriter, r *http.Request) 
 		if len([]rune(pw)) < 4 {
 			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "管理密码至少 4 位"})
 			return
+		}
+		if s.requireAdminPassword {
+			if msg := validateStrongAdminPassword(pw); msg != "" {
+				writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": msg})
+				return
+			}
 		}
 		if err := s.store.SetAdminPassword(pw); err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})

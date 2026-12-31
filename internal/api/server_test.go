@@ -142,8 +142,8 @@ func TestConsoleFailsClosedAndRequiresLogin(t *testing.T) {
 		s.handleAuthLogin(rr, req)
 		return rr.Result()
 	}
-	if res := login(""); res.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("empty password login must fail, got %d", res.StatusCode)
+	if res := login(""); res.StatusCode != http.StatusUnauthorized && res.StatusCode != http.StatusBadRequest {
+		t.Fatalf("empty password login must fail before setup, got %d", res.StatusCode)
 	}
 
 	initial, created, err := st.EnsureAdminPassword(s.cfg.DataDir)
@@ -204,6 +204,121 @@ func TestConsoleFailsClosedAndRequiresLogin(t *testing.T) {
 	s.requireConsole(s.handleSetAdminPassword)(rr, delReq)
 	if rr.Code != http.StatusForbidden || !st.HasAdminPassword() {
 		t.Fatalf("fnOS password must not be removable: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestFnOSFirstRunSetupFlow(t *testing.T) {
+	s, st := newAuthTestServer(t)
+	s.SetRequireAdminPassword(true)
+	if _, err := st.EnsureDefaultAPIKey("ag_test_fnosis_key_1234567890"); err != nil {
+		t.Fatalf("seed api key: %v", err)
+	}
+	h := s.Handler()
+
+	// Fresh fnOS install: console locked, setup required, no API key exposed.
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest("GET", "http://nas.local:8520/api/auth/status", nil))
+	if rr.Code != http.StatusOK ||
+		!strings.Contains(rr.Body.String(), `"admin_password_enabled":true`) ||
+		!strings.Contains(rr.Body.String(), `"authenticated":false`) ||
+		!strings.Contains(rr.Body.String(), `"setup_required":true`) ||
+		strings.Contains(rr.Body.String(), "ag_test_fnosis_key") {
+		t.Fatalf("unexpected fresh fnOS auth status: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest("GET", "http://nas.local:8520/api/console/api-keys", nil))
+	if rr.Code != http.StatusUnauthorized || strings.Contains(rr.Body.String(), "ag_test_fnosis_key") {
+		t.Fatalf("unauthenticated fnOS api-keys must be blocked: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+	for _, path := range []string{"/api/console/settings", "/api/console/ai-toggle", "/api/console/sources-config", "/api/console/subscriptions/links"} {
+		rr = httptest.NewRecorder()
+		h.ServeHTTP(rr, httptest.NewRequest("GET", "http://nas.local:8520"+path, nil))
+		if rr.Code != http.StatusUnauthorized {
+			t.Fatalf("unauthenticated fnOS %s must be blocked: code=%d body=%s", path, rr.Code, rr.Body.String())
+		}
+	}
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest("POST", "http://nas.local:8520/api/console/settings", strings.NewReader(`{"ai_enabled":true}`)))
+	if rr.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated fnOS settings write must be blocked: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+
+	// Login before setup is rejected with a clear setup hint.
+	loginBefore := httptest.NewRequest("POST", "http://nas.local:8520/api/auth/login", strings.NewReader(`{"password":"123456"}`))
+	loginBefore.Host = "nas.local:8520"
+	loginBefore.RemoteAddr = "192.0.2.31:1234"
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, loginBefore)
+	if rr.Code != http.StatusBadRequest || !strings.Contains(rr.Body.String(), `"setup_required":true`) {
+		t.Fatalf("login before setup must be rejected: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+
+	setup := func(body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("POST", "http://nas.local:8520/api/auth/setup", strings.NewReader(body))
+		req.Host = "nas.local:8520"
+		req.RemoteAddr = "192.0.2.32:1234"
+		rr := httptest.NewRecorder()
+		h.ServeHTTP(rr, req)
+		return rr
+	}
+	for _, weak := range []string{`{"password":"123456"}`, `{"password":"abcdefgh"}`, `{"password":"12345678"}`, `{"password":"Ab1"}`} {
+		rr = setup(weak)
+		if rr.Code != http.StatusBadRequest || st.HasAdminPassword() {
+			t.Fatalf("weak password must be rejected (%s): code=%d body=%s", weak, rr.Code, rr.Body.String())
+		}
+	}
+	rr = setup(`{"password":"StrongPass123","confirm":"Different123"}`)
+	if rr.Code != http.StatusBadRequest || st.HasAdminPassword() {
+		t.Fatalf("mismatched confirm must be rejected: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+
+	rr = setup(`{"password":"StrongPass123","confirm":"StrongPass123"}`)
+	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), `"authenticated":true`) {
+		t.Fatalf("valid first-run setup failed: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+	if !st.HasAdminPassword() || !st.VerifyAdminPassword("StrongPass123") || !st.AdminPasswordEnabled() {
+		t.Fatal("first-run setup must persist and enable the chosen password")
+	}
+	var setupCookie *http.Cookie
+	for _, c := range rr.Result().Cookies() {
+		if c.Name == sessionCookieName {
+			setupCookie = c
+		}
+	}
+	if setupCookie == nil {
+		t.Fatal("first-run setup must sign the user in")
+	}
+
+	// Setup is one-time only.
+	rr = setup(`{"password":"AnotherPass456","confirm":"AnotherPass456"}`)
+	if rr.Code != http.StatusBadRequest || !st.VerifyAdminPassword("StrongPass123") {
+		t.Fatalf("completed setup must not be repeatable: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+
+	// Authenticated console can read the full API key; unauthenticated stays blocked.
+	authed := httptest.NewRequest("GET", "http://nas.local:8520/api/console/api-keys", nil)
+	authed.AddCookie(setupCookie)
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, authed)
+	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), "ag_test_fnosis_key_1234567890") {
+		t.Fatalf("authenticated api-keys failed: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest("GET", "http://nas.local:8520/api/console/api-keys", nil))
+	if rr.Code != http.StatusUnauthorized || strings.Contains(rr.Body.String(), "ag_test_fnosis_key") {
+		t.Fatalf("unauthenticated api-keys after setup must stay blocked: code=%d body=%s", rr.Code, rr.Body.String())
+	}
+
+	// Changing the password later also enforces the strong rule on fnOS.
+	weakChange := httptest.NewRequest("POST", "http://nas.local:8520/api/console/admin-password", strings.NewReader(`{"password":"123456"}`))
+	weakChange.Host = "nas.local:8520"
+	weakChange.Header.Set("Origin", "http://nas.local:8520")
+	weakChange.AddCookie(setupCookie)
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, weakChange)
+	if rr.Code != http.StatusBadRequest || !st.VerifyAdminPassword("StrongPass123") {
+		t.Fatalf("weak password change must be rejected on fnOS: code=%d body=%s", rr.Code, rr.Body.String())
 	}
 }
 

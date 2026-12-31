@@ -80,7 +80,7 @@ func main() {
 	isFnOS := edition == "fnos"
 	isManagedStore := isFnOS || edition == "ugos"
 	core, err := appcore.Open(cfg, appcore.Options{
-		RequireAdminPassword: false,
+		RequireAdminPassword: isFnOS,
 		Edition:              edition,
 		StagedUpdate:         os.Getenv("QIDIAN_STAGED_UPDATE") == "1",
 		DisableUpdater:       isManagedStore,

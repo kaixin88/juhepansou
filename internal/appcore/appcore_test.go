@@ -75,58 +75,130 @@ func TestOpenPasswordPolicyByPlatform(t *testing.T) {
 		t.Fatal("explicitly set password must be preserved on non-fnOS")
 	}
 	app.Close()
-
-	// fnOS edition: always generates an initial password and forces protection.
-	fnosCfg := testConfig(t)
-	app, err = Open(fnosCfg, Options{RequireAdminPassword: true})
-	if err != nil {
-		t.Fatalf("open fnOS app: %v", err)
-	}
-	if !app.Store.HasAdminPassword() || !app.Server.ConsolePasswordEnabled() || !app.PwdCreated || app.InitialPwd != "123456" {
-		t.Fatalf("fnOS must install and enforce the default initial password: created=%v initial=%q", app.PwdCreated, app.InitialPwd)
-	}
-	if _, err := os.Stat(filepath.Join(fnosCfg.DataDir, store.InitialPasswordFile)); err != nil {
-		t.Fatalf("fnOS initial password file missing: %v", err)
-	}
-	app.Close()
 }
-func TestFnOSFreshInstallSeedsDefaultPasswordWithProtectionOff(t *testing.T) {
-	cfg := testConfig(t)
-	app, err := Open(cfg, Options{Edition: "fnos", DisableUpdater: true})
-	if err != nil {
-		t.Fatalf("open fnOS app: %v", err)
-	}
-	if !app.Store.HasAdminPassword() {
-		t.Fatal("fnOS fresh install must seed the default admin password")
-	}
-	if !app.Store.VerifyAdminPassword("123456") {
-		t.Fatal("fnOS fresh install must accept the default password 123456")
-	}
-	if app.Store.AdminPasswordEnabled() || app.Server.ConsolePasswordEnabled() {
-		t.Fatal("fnOS fresh install must start with management password protection OFF")
-	}
-	if _, err := os.Stat(filepath.Join(cfg.DataDir, store.InitialPasswordFile)); !os.IsNotExist(err) {
-		t.Fatalf("fnOS fresh install must not create initial_password.txt, stat err=%v", err)
-	}
-	if err := app.Store.SetAdminPasswordEnabled(true); err != nil {
-		t.Fatalf("enable protection: %v", err)
-	}
-	if !app.Server.ConsolePasswordEnabled() {
-		t.Fatal("console protection must turn on after enabling")
-	}
-	app.Close()
 
-	// Reopening must keep the owner's enabled state.
-	app, err = Open(cfg, Options{Edition: "fnos", DisableUpdater: true})
+func TestFnOSInitialPasswordPolicy(t *testing.T) {
+	for _, opts := range []Options{
+		{RequireAdminPassword: true, Edition: "fnos", DisableUpdater: true},
+		{Edition: "fnos", DisableUpdater: true},
+	} {
+		cfg := testConfig(t)
+		app, err := Open(cfg, opts)
+		if err != nil {
+			t.Fatalf("open fnOS app: %v", err)
+		}
+		// Console protection is on (fail-closed) with the documented initial
+		// password available without any hidden file or log secret.
+		if !app.Server.ConsolePasswordEnabled() || !app.Store.AdminPasswordEnabled() {
+			t.Fatal("fnOS must keep management-password protection enabled")
+		}
+		if !app.Store.HasAdminPassword() || !app.Store.VerifyAdminPassword(store.DefaultInitialAdminPassword) {
+			t.Fatal("fnOS fresh install must seed the documented initial password 123456")
+		}
+		if _, err := os.Stat(filepath.Join(cfg.DataDir, store.InitialPasswordFile)); !os.IsNotExist(err) {
+			t.Fatalf("fnOS fresh install must not create initial_password.txt: stat err=%v", err)
+		}
+		if err := app.Store.SetAdminPassword("StrongPass123"); err != nil {
+			t.Fatalf("set owner password: %v", err)
+		}
+		app.Close()
+
+		// Reopening preserves the owner-set password and still creates no file.
+		app, err = Open(cfg, Options{Edition: "fnos", DisableUpdater: true})
+		if err != nil {
+			t.Fatalf("reopen fnOS app: %v", err)
+		}
+		if !app.Store.HasAdminPassword() || !app.Store.VerifyAdminPassword("StrongPass123") || !app.Store.AdminPasswordEnabled() {
+			t.Fatal("owner-set fnOS password must persist across restarts")
+		}
+		if _, err := os.Stat(filepath.Join(cfg.DataDir, store.InitialPasswordFile)); !os.IsNotExist(err) {
+			t.Fatalf("reopening with a custom password must not leave initial_password.txt, stat err=%v", err)
+		}
+		app.Close()
+	}
+}
+
+func TestFnOSLegacyPasswordMigration(t *testing.T) {
+	// Upgrading from the old fixed default password keeps the known initial
+	// password and protection on (no hidden replacement password).
+	legacyCfg := testConfig(t)
+	st, err := store.Open(legacyCfg.DBPath)
 	if err != nil {
-		t.Fatalf("reopen fnOS app: %v", err)
+		t.Fatalf("open legacy store: %v", err)
 	}
-	defer app.Close()
-	if !app.Store.AdminPasswordEnabled() || !app.Server.ConsolePasswordEnabled() {
-		t.Fatal("enabled management password must persist across restarts")
+	if err := st.SetAdminPassword(store.DefaultInitialAdminPassword); err != nil {
+		t.Fatalf("seed legacy password: %v", err)
 	}
-	if !app.Store.VerifyAdminPassword("123456") {
-		t.Fatal("default password must remain until the owner changes it")
+	if err := st.SetAdminPasswordEnabled(true); err != nil {
+		t.Fatalf("seed legacy enabled: %v", err)
+	}
+	st.Close()
+	legacyApp, err := Open(legacyCfg, Options{Edition: "fnos", DisableUpdater: true})
+	if err != nil {
+		t.Fatalf("open legacy fnOS app: %v", err)
+	}
+	defer legacyApp.Close()
+	if !legacyApp.Store.HasAdminPassword() || !legacyApp.Store.VerifyAdminPassword(store.DefaultInitialAdminPassword) {
+		t.Fatal("legacy default password 123456 must remain the initial password on fnOS")
+	}
+	if !legacyApp.Server.ConsolePasswordEnabled() {
+		t.Fatal("legacy fnOS upgrade must keep protection enabled")
+	}
+	if _, err := os.Stat(filepath.Join(legacyCfg.DataDir, store.InitialPasswordFile)); !os.IsNotExist(err) {
+		t.Fatalf("legacy fnOS upgrade must not write an initial password file, stat err=%v", err)
+	}
+
+	// Upgrading from the random-initial-password build replaces the untouched
+	// random initial password (with initial_password.txt) by the known default.
+	initialCfg := testConfig(t)
+	st, err = store.Open(initialCfg.DBPath)
+	if err != nil {
+		t.Fatalf("open initial store: %v", err)
+	}
+	if err := st.SetAdminPassword("RandomInit1234"); err != nil {
+		t.Fatalf("seed random initial password: %v", err)
+	}
+	if err := st.SetAdminPasswordEnabled(true); err != nil {
+		t.Fatalf("seed initial enabled: %v", err)
+	}
+	st.Close()
+	initFile := filepath.Join(initialCfg.DataDir, store.InitialPasswordFile)
+	if err := os.WriteFile(initFile, []byte("初始管理密码：RandomInit1234\n"), 0o600); err != nil {
+		t.Fatalf("write legacy initial file: %v", err)
+	}
+	initApp, err := Open(initialCfg, Options{Edition: "fnos", DisableUpdater: true})
+	if err != nil {
+		t.Fatalf("open initial-password fnOS app: %v", err)
+	}
+	defer initApp.Close()
+	if initApp.Store.VerifyAdminPassword("RandomInit1234") {
+		t.Fatal("untouched random initial password must be replaced on fnOS upgrade")
+	}
+	if !initApp.Store.VerifyAdminPassword(store.DefaultInitialAdminPassword) {
+		t.Fatal("fnOS upgrade must restore the known initial password 123456")
+	}
+	if _, err := os.Stat(initFile); !os.IsNotExist(err) {
+		t.Fatalf("initial_password.txt must be removed on fnOS upgrade, stat err=%v", err)
+	}
+
+	// Existing custom passwords (owner changed the initial password, so no
+	// initial_password.txt exists) are preserved and protection stays on.
+	customCfg := testConfig(t)
+	st, err = store.Open(customCfg.DBPath)
+	if err != nil {
+		t.Fatalf("open custom store: %v", err)
+	}
+	if err := st.SetAdminPassword("OwnerCustom456"); err != nil {
+		t.Fatalf("seed custom password: %v", err)
+	}
+	st.Close()
+	customApp, err := Open(customCfg, Options{Edition: "fnos", DisableUpdater: true})
+	if err != nil {
+		t.Fatalf("open custom fnOS app: %v", err)
+	}
+	defer customApp.Close()
+	if !customApp.Store.HasAdminPassword() || !customApp.Store.VerifyAdminPassword("OwnerCustom456") || !customApp.Store.AdminPasswordEnabled() {
+		t.Fatal("existing custom fnOS password must be preserved and protection forced on")
 	}
 }
 

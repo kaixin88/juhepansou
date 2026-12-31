@@ -11,8 +11,8 @@ android {
         applicationId = "com.qidian.pansou"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1309
-        versionName = "1.3.9"
+        versionCode = 1310
+        versionName = "1.3.10"
     }
 
     signingConfigs {

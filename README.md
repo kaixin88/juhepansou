@@ -55,7 +55,7 @@
 | 🧩 **可配置搜索源** | 搜索源地址与等级放在仓库 `catalog/sources.json`，首次及每天首次打开自动多镜像检测，失败自动回退内置默认 |
 | 🔄 **多镜像加速更新** | 除飞牛外全端支持每日检测更新与一键升级，下载前在直连和多个 GitHub 镜像节点间测速并校验 SHA256 |
 | 🤖 **AI 与开放接口** | 自带 REST API、SSE 流式搜索、OpenAPI 与 MCP；默认关闭，可在「AI 调用」一键开启，方便 AI 助手直接检索和优选 |
-| 🛡️ **省心安全** | 零登录、零 Cookie；不保存网盘账号；IPv6 默认关闭；飞牛端默认强制管理密码，其他端默认免密可自行开关 |
+| 🛡️ **省心安全** | 零登录、零 Cookie；不保存网盘账号；IPv6 默认关闭；飞牛端默认启用管理密码保护（进入管理功能时登录，登录后可在「设置」中修改），其他端默认免密可自行开关 |
 | 📌 **同版本 fixed 版** | 每个版本同步提供不带在线更新、不拉云端搜索源的 Windows fixed 版，版本号与标准版保持一致 |
 
 ### 用起来省心的地方
@@ -67,13 +67,13 @@
 | **点击标题直接打开** | 结果点开就是网盘官方页面，提取码自动带入并复制，保存 / 下载由你在浏览器里完成 |
 | **支持常见网盘** | 夸克、百度、UC、移动云盘、阿里云盘、115、123、天翼、迅雷、PikPak、直链 |
 | **收藏与更新提醒** | 收藏常看的分享，后台每 6 小时检查一次，有新增或删除会标「有更新」 |
-| **数据放在自己手里** | 所有数据保存在本机 SQLite；所有平台默认无需管理密码，可在「设置 → 管理密码」中自行开启或关闭；首页搜索直接可用 |
+| **数据放在自己手里** | 所有数据保存在本机 SQLite；除飞牛端强制启用管理密码外，其他平台默认无需管理密码，可在「设置 → 管理密码」中自行开启或关闭；首页搜索直接可用 |
 | **可接其他工具** | REST API、SSE、OpenAPI 与 MCP 齐全，AI 调用默认关闭，开启后可直接复制客户端配置与提示词 |
 
 ## 🚀 快速上手
 
 1. 到 [GitHub Releases](https://github.com/kaixin88/qidianpansou/releases/latest) 下载对应安装包：Windows 选 `qidianpansou.exe`（64 位）或 `qidianpansou-386.exe`（32 位）；macOS 选 `.dmg` 或 `.zip`；飞牛选 `JuhePanSearch.fpk`；安卓手机选 `qidianpansou-android.apk`；NAS 用 Docker Compose；Linux 用一键脚本。
-2. **Windows / macOS 桌面版**解压或安装后直接双击打开，免安装、默认无密码；**飞牛 FPK** 安装后从应用中心打开即可搜索，默认无需密码，需要时可在「设置 → 管理密码」中开启；**Android 版**安装 APK 后打开即可搜索，无需注册或登录；**Docker / Linux** 部署后在浏览器访问对应地址。
+2. **Windows / macOS 桌面版**解压或安装后直接双击打开，免安装、默认无密码；**飞牛 FPK** 安装后从应用中心打开即可搜索，打开应用和搜索资源无需密码；首次进入管理功能（如「设置」「API 与密钥」）时按登录框提示登录，登录后可在「设置」中修改为自己的密码；**Android 版**安装 APK 后打开即可搜索，无需注册或登录；**Docker / Linux** 部署后在浏览器访问对应地址。
 3. 在搜索框输入想找的内容，例如「两京十五日」「考研数学」「PS 教程」，结果会逐条检测，可用链接逐行显示。
 4. 点击标题打开网盘页面（桌面版自动调用系统默认浏览器），提取码已自动带入并复制，再保存到自己的网盘。
 5. 有用的分享可以收藏；也可以在「分享收藏」粘贴分享链接，之后有更新会提醒。
@@ -162,7 +162,7 @@
 2. 打开飞牛「应用中心 → 手动安装」，选择 `.fpk` 文件安装；
 3. 如果弹出「安装文件校验失败 / 第三方应用」提示，选择 **继续安装** 即可；
 4. 安装完成后从桌面「聚合网盘搜索」打开，或浏览器访问 `http://<NAS-IP>:8520/`；
-5. 安装后打开即可直接搜索，默认无需管理密码；需要保护控制台时，在「设置 → 管理密码」中自行设置一个密码，之后也可随时关闭。若遗忘自己设置的管理密码，可在 NAS 上删除 `data/juhe.db` 的 `settings` 表中 `admin_password_hash` 记录并重启服务，即可恢复免密。
+5. 打开应用和搜索资源始终无需密码；飞牛端默认启用管理密码保护。首次进入「设置」「API 与密钥」等管理功能时，按登录框提示登录，登录后可在「设置」中修改为自己的密码；未登录时无法读取完整 API 密钥，也不能修改设置、收藏订阅与管理接口；飞牛端管理密码保护强制启用且不可关闭。若忘记自己设置的管理密码，可在 NAS 上删除 `data/juhe.db` 的 `settings` 表中 `admin_password_hash` 记录并重启服务，重启后会恢复初始管理密码，按登录框提示登录后请及时修改。
 
 也可以在 SSH 终端用飞牛应用中心 CLI 安装：
 
@@ -236,7 +236,7 @@ sudo bash /tmp/qidian-install.sh
 | 数据目录 | `/var/lib/qidianpansou` |
 | 访问端口 | `8080` |
 | systemd 服务名 | `qidianpansou` |
-| 管理密码 | 默认免密，可在页面「设置」中启用或关闭 |
+| 管理密码 | 默认免密，可在页面「设置」中启用或关闭（飞牛端除外：强制启用，进入管理功能登录后可在设置中修改） |
 
 可选操作：
 
@@ -327,7 +327,7 @@ curl -N -H "X-API-Key: ag_xxx" -H "Accept: text/event-stream" \
 | --- | --- | --- |
 | `HOST` | `0.0.0.0` | 监听地址（仅 IPv4；IPv6 默认关闭，可在 Web 界面「设置」中开启） |
 | `PORT` | `8080` | 监听端口 |
-| `DATA_DIR` | `./data`（桌面版默认为系统用户配置目录下的 `QidianPanSearch`） | 数据目录（数据库、飞牛端初始密码文件、日志、缓存） |
+| `DATA_DIR` | `./data`（桌面版默认为系统用户配置目录下的 `QidianPanSearch`） | 数据目录（数据库、日志、缓存） |
 | `DB_PATH` | `<DATA_DIR>/qidian.db`（飞牛 FPK 仍沿用 `juhe.db`） | 数据库文件路径 |
 | `CACHE_DIR` | `<DATA_DIR>/cache` | 缓存目录（兼容保留） |
 | `API_KEY` | 空 | 可选固定一个访问密钥；留空会自动生成，登录后在页面查看 |
@@ -379,7 +379,7 @@ curl -N -H "X-API-Key: ag_xxx" -H "Accept: text/event-stream" \
 <details>
 <summary><b>忘记管理密码怎么办？</b></summary>
 
-Windows / macOS / Docker / Linux 原生版默认免密，如果你启用了密码又忘记：可用 SQLite 工具打开数据目录里的 `qidian.db`，删除管理密码记录后重启；删除后非飞牛端会恢复免密，飞牛端会重新生成初始密码文件：
+Windows / macOS / Docker / Linux 原生版默认免密，如果你启用了密码又忘记：可用 SQLite 工具打开数据目录里的 `qidian.db`，删除管理密码记录后重启；非飞牛端删除后会恢复免密，飞牛端删除后重启会恢复初始管理密码（按登录框提示登录）：
 
 ```sql
 DELETE FROM settings WHERE key='admin_password_hash';
@@ -393,13 +393,13 @@ sudo sqlite3 /var/lib/qidianpansou/qidian.db "DELETE FROM settings WHERE key='ad
 sudo systemctl start qidianpansou
 ```
 
-飞牛 FPK 的数据一般在 `/vol1/@appdata/JuhePanSearch/data/juhe.db`，删除后重启即可恢复免密。Docker 部署可先停止容器，用 `docker compose run --rm --entrypoint sh qidianpansou -c "sqlite3 /app/data/qidian.db \"DELETE FROM settings WHERE key='admin_password_hash';\""` 执行，再启动容器（恢复免密）。Windows 桌面版的数据在 `%APPDATA%\QidianPanSearch\qidian.db`，macOS 桌面版在 `~/Library/Application Support/QidianPanSearch/qidian.db`，用任意 SQLite 工具执行同样的 SQL 后重启应用即可。
+飞牛 FPK 的数据一般在 `/vol1/@appdata/JuhePanSearch/data/juhe.db`，删除 `settings` 表中的 `admin_password_hash` 记录并重启后，会恢复初始管理密码，不会恢复免密。Docker 部署可先停止容器，用 `docker compose run --rm --entrypoint sh qidianpansou -c "sqlite3 /app/data/qidian.db \"DELETE FROM settings WHERE key='admin_password_hash';\""` 执行，再启动容器（恢复免密）。Windows 桌面版的数据在 `%APPDATA%\QidianPanSearch\qidian.db`，macOS 桌面版在 `~/Library/Application Support/QidianPanSearch/qidian.db`，用任意 SQLite 工具执行同样的 SQL 后重启应用即可。
 </details>
 
 <details>
-<summary><b>为什么只有飞牛版要求登录？初始密码在哪？</b></summary>
+<summary><b>为什么只有飞牛版要求登录？</b></summary>
 
-所有平台的「管理密码」默认都不启用，首页搜索直接可用；需要保护控制台时，可在「设置 → 管理密码」中自行设置，之后也能随时关闭。启用后密码以哈希形式保存在本机数据库中，未登录无法查看完整 API 密钥或修改设置、收藏与订阅。
+飞牛端默认启用管理密码保护，首次使用按登录框提示登录（不隐藏在文件或日志里）：打开应用和搜索始终无需密码，只有首次进入管理功能（「设置」「API 与密钥」等）时才需要登录，登录后可在「设置」中修改为自己的密码。其他平台的「管理密码」默认不启用，首页搜索直接可用；需要保护控制台时，可在「设置 → 管理密码」中自行设置，之后也能随时关闭。启用后密码以哈希形式保存在本机数据库中，未登录无法查看完整 API 密钥或修改设置、收藏与订阅。
 </details>
 
 <details>

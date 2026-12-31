@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"math/big"
 	"os"
 	"path/filepath"
 	"strings"
@@ -343,8 +344,9 @@ func (s *Store) HasAdminPassword() bool {
 }
 
 // AdminPasswordEnabled reports whether console password protection is
-// currently turned on. A stored password hash alone does not enable
-// protection: new installs seed the default password but leave the switch off.
+// currently turned on. On non-fnOS platforms a stored password hash alone
+// does not enable protection unless the switch is on; fnOS forces protection
+// on at the server level and uses first-run setup when no hash exists.
 func (s *Store) AdminPasswordEnabled() bool {
 	return s.GetRawSetting("admin_password_enabled") == "true"
 }
@@ -450,6 +452,61 @@ func writeInitialPasswordFile(path, initial string) error {
 	}
 	_ = os.Chmod(path, 0o600)
 	return nil
+}
+
+const securePasswordAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"
+
+// GenerateSecureAdminPassword returns a random 12-character password using a
+// confusion-free alphabet with both letters and digits (well within bcrypt's
+// 72-byte limit).
+func GenerateSecureAdminPassword() (string, error) {
+	max := big.NewInt(int64(len(securePasswordAlphabet)))
+	buf := make([]byte, 12)
+	for {
+		for i := range buf {
+			n, err := rand.Int(rand.Reader, max)
+			if err != nil {
+				return "", err
+			}
+			buf[i] = securePasswordAlphabet[n.Int64()]
+		}
+		pw := string(buf)
+		hasLetter, hasDigit := false, false
+		for _, r := range pw {
+			if (r >= 'A' && r <= 'Z') || (r >= 'a' && r <= 'z') {
+				hasLetter = true
+			}
+			if r >= '0' && r <= '9' {
+				hasDigit = true
+			}
+		}
+		if hasLetter && hasDigit {
+			return pw, nil
+		}
+	}
+}
+
+// EnsureSecureAdminPassword seeds a strong random initial admin password when
+// no password exists (used by fnOS to keep protection enabled from first boot).
+// The plaintext is written to <dataDir>/initial_password.txt (0600) so the NAS
+// owner can log in and change it.
+func (s *Store) EnsureSecureAdminPassword(dataDir string) (initial string, created bool, err error) {
+	if s.AdminPasswordHash() != "" {
+		return "", false, nil
+	}
+	initial, err = GenerateSecureAdminPassword()
+	if err != nil {
+		return "", false, err
+	}
+	if err := s.SetAdminPassword(initial); err != nil {
+		return "", false, err
+	}
+	if dataDir != "" {
+		if err := writeInitialPasswordFile(filepath.Join(dataDir, InitialPasswordFile), initial); err != nil {
+			return initial, true, err
+		}
+	}
+	return initial, true, nil
 }
 
 // ClearInitialPasswordFile removes the first-run password file after the user

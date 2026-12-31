@@ -16,6 +16,8 @@ import {
   Layers,
   RotateCcw,
   Copy,
+  Globe,
+  ExternalLink,
 } from 'lucide-vue-next'
 import { apiFetch, AuthRequiredError, clearDesktopToken, isDesktop, isFixedEdition, setDesktopToken, copyText, openExternalURL } from '../api'
 import type { AppSettings, CatalogStatus, SourceConfigItem, UpdateApplyResult, UpdateStatus } from '../types'
@@ -351,7 +353,11 @@ async function toggleAI(e: Event) {
 
 function submitSetPassword() {
   const pw = newPassword.value.trim()
-  if (pw.length < 4) {
+  if (passwordForced && (pw.length < 8 || !/[A-Za-z]/.test(pw) || !/\d/.test(pw))) {
+    showToast('管理密码至少 8 位，需同时包含字母和数字', true)
+    return
+  }
+  if (!passwordForced && pw.length < 4) {
     showToast('管理密码至少需要 4 位字符', true)
     return
   }
@@ -610,7 +616,7 @@ onMounted(() => {
           </div>
           <div>
             <h3 class="font-bold text-base flex items-center gap-2">
-              <span>管理密码（{{ settings.admin_password_enabled ? (passwordForced ? '飞牛端默认启用' : '已启用') : '未启用' }}）</span>
+              <span>管理密码（{{ settings.admin_password_enabled ? (passwordForced ? '飞牛端强制启用' : '已启用') : '未启用' }}）</span>
               <span
                 class="text-[11px] px-2 py-0.5 rounded-full border font-medium"
                 :class="settings.admin_password_enabled ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20' : 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20'"
@@ -619,18 +625,19 @@ onMounted(() => {
               </span>
             </h3>
             <p v-if="settings.admin_password_enabled" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              未登录无法查看完整 API 密钥，也不能修改设置、订阅与收藏。管理密码只保护本控制台，不影响对外 API 的密钥校验。
+              未登录无法查看完整 API 密钥，也不能修改设置、订阅与收藏。管理密码只保护本控制台，不影响打开应用和搜索，也不影响对外 API 的密钥校验。
             </p>
             <p v-else class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               当前无需登录即可访问控制台、查看完整 API 密钥并修改设置。可在此开启管理密码加强局域网访问保护，之后也能随时关闭。
             </p>
             <p class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
-              开启时若未设置新密码，默认密码为 123456；开启后可在下方重新设置。密码仅保存在本机数据库中（哈希存储）。
+              <template v-if="passwordForced">飞牛端默认启用管理密码保护；初始管理密码为 123456，登录后可在下方修改为自己的密码（至少 8 位，包含字母和数字）。</template>
+              <template v-else>开启时若未设置新密码，默认密码为 123456；开启后可在下方重新设置。密码仅保存在本机数据库中（哈希存储）。</template>
             </p>
           </div>
         </div>
         <label class="flex items-center gap-2.5 text-sm cursor-pointer shrink-0">
-          <span class="text-xs text-slate-500 dark:text-slate-400">{{ savingPassword ? '处理中...' : '启用管理密码' }}</span>
+          <span class="text-xs text-slate-500 dark:text-slate-400">{{ savingPassword ? '处理中...' : (passwordForced ? '强制保护' : '启用管理密码') }}</span>
           <input
             type="checkbox"
             :checked="settings.admin_password_enabled"
@@ -648,7 +655,7 @@ onMounted(() => {
             v-model="newPassword"
             :type="showPassword ? 'text' : 'password'"
             autocomplete="new-password"
-            placeholder="至少 4 位字符"
+            :placeholder="passwordForced ? '至少 8 位，包含字母和数字' : '至少 4 位字符'"
             class="input-base pr-10"
           />
           <button
@@ -766,6 +773,43 @@ onMounted(() => {
           <div class="mt-2 max-h-60 overflow-y-auto whitespace-pre-wrap text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">{{ updateInfo.notes }}</div>
         </details>
       </template>
+    </section>
+
+    <section class="glass-card rounded-2xl p-3.5 sm:p-4 space-y-3">
+      <div class="flex items-start gap-3">
+        <div class="h-10 w-10 rounded-2xl flex items-center justify-center shrink-0 bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
+          <Globe class="h-5 w-5" />
+        </div>
+        <div class="min-w-0 flex-1 space-y-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h3 class="font-bold text-base">关于项目</h3>
+            <span class="text-[11px] px-2 py-0.5 rounded-full border font-medium bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/20">
+              开源 · 多端支持
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            起点聚合网盘搜索是一个多平台聚合网盘搜索工具。同一项目还提供 Windows、macOS、Linux 和 Android 客户端，可在 GitHub 项目主页查看介绍与各端下载。
+          </p>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              @click="openExternalURL('https://github.com/kaixin88/qidianpansou')"
+              class="btn-secondary text-xs"
+            >
+              <span>GitHub 项目主页</span>
+              <ExternalLink class="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              @click="openExternalURL('https://github.com/kaixin88/qidianpansou/releases')"
+              class="btn-secondary text-xs"
+            >
+              <span>查看其他平台客户端</span>
+              <ExternalLink class="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
     </section>
 
     <div

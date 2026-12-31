@@ -1,6 +1,7 @@
 param(
     [switch]$SkipWeb,
-    [switch]$SkipTests
+    [switch]$SkipTests,
+    [switch]$OnlyFixed
 )
 
 $ErrorActionPreference = 'Stop'
@@ -69,8 +70,9 @@ function New-DesktopZip([string]$SourceDir, [string]$DestinationZip) {
 }
 
 $dist = Join-Path $Root 'dist'
-$stageRoot = Join-Path $dist '_stage'
-New-Item -ItemType Directory -Force -Path $dist | Out-Null
+$outDir = Join-Path (Join-Path $dist "v$Version") 'Windows'
+$stageRoot = Join-Path $outDir '_stage'
+New-Item -ItemType Directory -Force -Path $dist, $outDir | Out-Null
 Set-StandardMetadata $Root $Version $WindowsVersion
 $standardWails = [IO.File]::ReadAllText((Join-Path $Root 'desktop\wails.json'))
 $standardInfo = [IO.File]::ReadAllText((Join-Path $Root 'desktop\build\windows\info.json'))
@@ -91,29 +93,31 @@ try {
     $desktopDir = Join-Path $Root 'desktop'
     $builtExe = Join-Path $desktopDir 'build\bin\qidianpansou.exe'
 
-    Write-Host "==> 构建标准版 Windows 64 位 v$Version"
-    Push-Location $desktopDir
-    try {
-        & $Wails build -s -skipbindings -nosyncgomod -clean -platform windows/amd64
-        if ($LASTEXITCODE -ne 0 -or -not (Test-Path $builtExe)) { throw '标准版 64 位构建失败' }
-    } finally { Pop-Location }
-    Copy-Item $builtExe (Join-Path $dist 'qidianpansou.exe') -Force
-    $stdStage = Join-Path $stageRoot 'std-64'
-    New-Item -ItemType Directory -Force -Path $stdStage | Out-Null
-    Copy-Item (Join-Path $dist 'qidianpansou.exe') (Join-Path $stdStage 'qidianpansou.exe') -Force
-    New-DesktopZip (Join-Path $stdStage 'qidianpansou.exe') (Join-Path $dist 'qidianpansou-desktop-windows-amd64.zip')
+    if (-not $OnlyFixed) {
+        Write-Host "==> 构建标准版 Windows 64 位 v$Version"
+        Push-Location $desktopDir
+        try {
+            & $Wails build -s -skipbindings -nosyncgomod -clean -platform windows/amd64
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path $builtExe)) { throw '标准版 64 位构建失败' }
+        } finally { Pop-Location }
+        Copy-Item $builtExe (Join-Path $outDir 'qidianpansou.exe') -Force
+        $stdStage = Join-Path $stageRoot 'std-64'
+        New-Item -ItemType Directory -Force -Path $stdStage | Out-Null
+        Copy-Item (Join-Path $outDir 'qidianpansou.exe') (Join-Path $stdStage 'qidianpansou.exe') -Force
+        New-DesktopZip (Join-Path $stdStage 'qidianpansou.exe') (Join-Path $outDir 'qidianpansou-desktop-windows-amd64.zip')
 
-    Write-Host "==> 构建标准版 Windows 32 位 v$Version"
-    Push-Location $desktopDir
-    try {
-        & $Wails build -s -skipbindings -nosyncgomod -clean -platform windows/386
-        if ($LASTEXITCODE -ne 0 -or -not (Test-Path $builtExe)) { throw '标准版 32 位构建失败' }
-    } finally { Pop-Location }
-    Copy-Item $builtExe (Join-Path $dist 'qidianpansou-386.exe') -Force
-    $stdStage32 = Join-Path $stageRoot 'std-32'
-    New-Item -ItemType Directory -Force -Path $stdStage32 | Out-Null
-    Copy-Item (Join-Path $dist 'qidianpansou-386.exe') (Join-Path $stdStage32 'qidianpansou-386.exe') -Force
-    New-DesktopZip (Join-Path $stdStage32 'qidianpansou-386.exe') (Join-Path $dist 'qidianpansou-desktop-windows-386.zip')
+        Write-Host "==> 构建标准版 Windows 32 位 v$Version"
+        Push-Location $desktopDir
+        try {
+            & $Wails build -s -skipbindings -nosyncgomod -clean -platform windows/386
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path $builtExe)) { throw '标准版 32 位构建失败' }
+        } finally { Pop-Location }
+        Copy-Item $builtExe (Join-Path $outDir 'qidianpansou-386.exe') -Force
+        $stdStage32 = Join-Path $stageRoot 'std-32'
+        New-Item -ItemType Directory -Force -Path $stdStage32 | Out-Null
+        Copy-Item (Join-Path $outDir 'qidianpansou-386.exe') (Join-Path $stdStage32 'qidianpansou-386.exe') -Force
+        New-DesktopZip (Join-Path $stdStage32 'qidianpansou-386.exe') (Join-Path $outDir 'qidianpansou-desktop-windows-386.zip')
+    }
 
     foreach ($arch in @(
             @{ Name = '64bit'; WailsArch = 'amd64' },
@@ -128,7 +132,7 @@ try {
         } finally { Pop-Location }
 
         $baseName = "qidianpansou-v$Version-fixed-windows-$($arch.Name)"
-        $exeOut = Join-Path $dist ($baseName + '.exe')
+        $exeOut = Join-Path $outDir ($baseName + '.exe')
         Copy-Item $builtExe $exeOut -Force
         $pkgDir = Join-Path $stageRoot $baseName
         New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
@@ -137,10 +141,9 @@ try {
 起点聚合网盘搜索 v$Version fixed（Windows）
 
 版本说明：
-- 版本号：$Version fixed（与 $Version 标准版同版本号）
-- 不包含应用内在线更新
-- 不拉取云端搜索源，搜索源固定为安装包内置的 10 个公开源
-- 适合希望使用固定搜索源、不自动检查更新的用户
+- 版本号：v$Version fixed
+- 本版本不包含应用内在线更新
+- 打开即可搜索，无需注册登录
 
 使用方法：
 1. 64 位 Windows 请运行 qidianpansou-v$Version-fixed-windows-64bit.exe
@@ -149,7 +152,7 @@ try {
 4. 数据保存在 %APPDATA%\QidianPanSearch
 "@
         Write-Utf8NoBom (Join-Path $pkgDir '使用说明.txt') $readme
-        New-DesktopZip $pkgDir (Join-Path $dist ($baseName + '.zip'))
+        New-DesktopZip $pkgDir (Join-Path $outDir ($baseName + '.zip'))
     }
 } finally {
     Write-Utf8NoBom (Join-Path $Root 'desktop\wails.json') $standardWails
@@ -157,8 +160,8 @@ try {
     if (Test-Path $stageRoot) { Remove-Item $stageRoot -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
-Write-Host "==> v$Version Windows 构建完成："
-Get-ChildItem $dist -File | Where-Object { $_.Name -match 'qidianpansou.*(\.exe|\.zip)$' } | Sort-Object Name | ForEach-Object {
+Write-Host "==> v$Version Windows 构建完成（$outDir）："
+Get-ChildItem $outDir -File | Where-Object { $_.Name -match 'qidianpansou.*(\.exe|\.zip)$' } | Sort-Object Name | ForEach-Object {
     $hash = (Get-FileHash -Algorithm SHA256 -Path $_.FullName).Hash.ToLower()
     "{0}  {1}  {2}" -f $_.Name, $_.Length, $hash
 }

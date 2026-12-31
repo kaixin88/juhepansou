@@ -23,6 +23,7 @@ import {
   AuthRequiredError,
   extractPasscode,
   withPasscode,
+  isFixedEdition,
 } from '../api'
 import {
   PLATFORMS,
@@ -45,9 +46,10 @@ const selectedPlatform = ref('')
 const sortMode = ref<'relevance' | 'updated'>('relevance')
 const selectedSource = ref('')
 const sourceChoices = ref<SourceConfigItem[]>([])
+const fixedEdition = isFixedEdition()
 
 async function loadSourceChoices() {
-  if (!props.authenticated) {
+  if (fixedEdition || !props.authenticated) {
     sourceChoices.value = []
     return
   }
@@ -473,8 +475,10 @@ watch(selectedSource, () => {
 
 onMounted(() => {
   loadRecentQueries()
-  void loadSavedLinks()
-  void loadSourceChoices()
+  if (props.authenticated) {
+    void loadSavedLinks()
+    void loadSourceChoices()
+  }
   window.addEventListener('keydown', handleKeydown)
   window.addEventListener('focus', loadSavedLinks)
 })
@@ -560,7 +564,7 @@ const activePlatformLabel = computed(() => (selectedPlatform.value ? getPlatform
               autocomplete="off"
               autocapitalize="off"
               spellcheck="false"
-              :placeholder="selectedPlatform ? `在${getPlatformMeta(selectedPlatform).label}里搜索…` : '搜索影视、剧集、动漫、学习资料、软件…'"
+              placeholder="输入你要找的内容"
               class="w-full h-12 sm:h-13 pl-10 pr-10 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-slate-900 text-[15px] sm:text-base text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:border-indigo-500 focus:ring-[3px] focus:ring-indigo-500/15 transition"
               @keydown.esc="clearSearch"
             />
@@ -674,6 +678,7 @@ const activePlatformLabel = computed(() => (selectedPlatform.value ? getPlatform
               </button>
             </div>
             <select
+              v-if="!fixedEdition"
               v-model="selectedSource"
               class="h-7 max-w-[11rem] rounded-lg border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-900 px-2 text-xs text-slate-600 dark:text-slate-300 outline-none focus:border-indigo-500"
               title="选择搜索源；等级与启用状态可在「系统设置 → 搜索源与优先级」中调整"
@@ -693,7 +698,7 @@ const activePlatformLabel = computed(() => (selectedPlatform.value ? getPlatform
       <div class="mx-auto h-12 w-12 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 flex items-center justify-center">
         <Search class="h-5 w-5" />
       </div>
-      <h2 class="mt-3 text-base sm:text-lg font-bold">输入关键词，开始聚合搜索</h2>
+      <h2 class="mt-3 text-base sm:text-lg font-bold">输入你要找的内容，开始聚合搜索</h2>
       <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
         搜索多个网盘来源，逐条检测后只展示可访问的链接。
       </p>

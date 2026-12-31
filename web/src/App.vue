@@ -37,11 +37,15 @@ type Tab = 'search' | 'ai' | 'subs' | 'api' | 'sources'
 const activeTab = ref<Tab>('search')
 const darkMode = ref(false)
 const authRequired = ref(false)
-const authenticated = ref(true)
+const authenticated = ref(false)
+const authChecked = ref(false)
 const passwordForced = ref(false)
+const setupRequired = ref(false)
 const loginDialogOpen = ref(false)
 const pendingTab = ref<Tab | null>(null)
 const passwordInput = ref('')
+const setupPassword = ref('')
+const setupConfirm = ref('')
 const authError = ref('')
 const authLoading = ref(false)
 const unreadCount = ref(0)
@@ -54,6 +58,10 @@ const fixedEdition = ref(isFixedEdition())
 const desktopDataPath = ref(desktopDataDir())
 
 function goTab(tab: Tab) {
+  if (tab !== 'search' && !authChecked.value) {
+    pendingTab.value = tab
+    return
+  }
   if (tab !== 'search' && authRequired.value && !authenticated.value) {
     pendingTab.value = tab
     loginDialogOpen.value = true
@@ -78,6 +86,7 @@ async function checkAuthAndUnread() {
     const st = await apiFetch<{
       admin_password_enabled: boolean
       authenticated: boolean
+      setup_required?: boolean
       password_forced?: boolean
       ai_enabled?: boolean
       desktop?: boolean
@@ -87,7 +96,17 @@ async function checkAuthAndUnread() {
     passwordForced.value = st.password_forced === true
     authRequired.value = st.admin_password_enabled
     authenticated.value = st.authenticated || !st.admin_password_enabled
+    setupRequired.value = st.setup_required === true
+    authChecked.value = true
     if (st.desktop && !st.authenticated) clearDesktopToken()
+    if (pendingTab.value) {
+      if (authRequired.value && !authenticated.value) {
+        loginDialogOpen.value = true
+      } else {
+        activeTab.value = pendingTab.value
+        pendingTab.value = null
+      }
+    }
     if (authRequired.value && !authenticated.value) {
       unreadCount.value = 0
       return
@@ -99,6 +118,7 @@ async function checkAuthAndUnread() {
       authRequired.value = true
       authenticated.value = false
     }
+    authChecked.value = true
   }
 }
 
@@ -131,6 +151,47 @@ async function submitLogin() {
   }
 }
 
+async function submitSetup() {
+  authError.value = ''
+  const pw = setupPassword.value.trim()
+  if (pw.length < 8) {
+    authError.value = '管理密码至少 8 位'
+    return
+  }
+  if (!/[A-Za-z]/.test(pw) || !/\d/.test(pw)) {
+    authError.value = '管理密码需同时包含字母和数字'
+    return
+  }
+  if (pw !== setupConfirm.value.trim()) {
+    authError.value = '两次输入的密码不一致'
+    return
+  }
+  authLoading.value = true
+  try {
+    const res = await apiFetch<{ ok: boolean; desktop_token?: string }>('/api/auth/setup', {
+      method: 'POST',
+      body: JSON.stringify({ password: pw, confirm: setupConfirm.value.trim() }),
+    })
+    if (res?.desktop_token) setDesktopToken(res.desktop_token)
+    setupPassword.value = ''
+    setupConfirm.value = ''
+    authError.value = ''
+    setupRequired.value = false
+    authRequired.value = true
+    authenticated.value = true
+    loginDialogOpen.value = false
+    if (pendingTab.value) {
+      activeTab.value = pendingTab.value
+      pendingTab.value = null
+    }
+    await checkAuthAndUnread()
+  } catch (e: any) {
+    authError.value = e?.message || '设置失败'
+  } finally {
+    authLoading.value = false
+  }
+}
+
 async function logout() {
   try {
     await apiFetch('/api/auth/logout', { method: 'POST' })
@@ -155,7 +216,6 @@ function handleAuthRequired() {
   authenticated.value = false
   loginDialogOpen.value = true
 }
-
 function handlePasswordChanged(enabled: boolean) {
   authRequired.value = enabled
   authenticated.value = true
@@ -388,9 +448,55 @@ onMounted(() => {
       </button>
     </nav>
 
+    <!-- First-run Admin Password Setup Dialog -->
+    <div
+      v-if="setupRequired && authRequired && !authenticated && loginDialogOpen"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-sm p-4"
+    >
+      <div class="glass-card w-full max-w-sm rounded-3xl p-6 space-y-4 bg-white dark:bg-slate-900">
+        <div class="flex items-center gap-2.5">
+          <div class="h-10 w-10 rounded-2xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 flex items-center justify-center">
+            <Lock class="h-5 w-5" />
+          </div>
+          <div>
+            <h2 class="font-bold text-base">首次进入管理功能：设置管理密码</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">打开应用和搜索资源无需密码；管理密码用于保护 API 密钥与控制台设置</p>
+          </div>
+        </div>
+        <form @submit.prevent="submitSetup" class="space-y-3">
+          <input
+            v-model="setupPassword"
+            type="password"
+            autocomplete="new-password"
+            autofocus
+            placeholder="设置管理密码（至少 8 位，包含字母和数字）"
+            class="input-base"
+          />
+          <input
+            v-model="setupConfirm"
+            type="password"
+            autocomplete="new-password"
+            placeholder="再次输入管理密码"
+            class="input-base"
+          />
+          <p class="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+            密码至少 8 位，需同时包含字母和数字。设置后请妥善保管，后续进入管理页面需要用此密码登录。
+          </p>
+          <p v-if="authError" class="text-xs text-rose-500">{{ authError }}</p>
+          <button type="submit" :disabled="authLoading" class="btn-primary w-full py-2.5">
+            <RefreshCw v-if="authLoading" class="h-4 w-4 animate-spin" />
+            <span>{{ authLoading ? '保存中...' : '设置并进入' }}</span>
+          </button>
+          <button type="button" @click="closeLogin" class="btn-ghost w-full py-2 text-xs">
+            暂不设置，返回搜索
+          </button>
+        </form>
+      </div>
+    </div>
+
     <!-- Admin Password Login Dialog -->
     <div
-      v-if="loginDialogOpen && authRequired && !authenticated"
+      v-if="loginDialogOpen && authRequired && !authenticated && !setupRequired"
       class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-sm p-4"
     >
       <div class="glass-card w-full max-w-sm rounded-3xl p-6 space-y-4 bg-white dark:bg-slate-900">
@@ -435,9 +541,12 @@ onMounted(() => {
             打开数据目录
           </button>
         </div>
+        <div v-else-if="passwordForced" class="rounded-2xl bg-indigo-500/5 dark:bg-indigo-500/10 border border-indigo-500/15 p-3 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+          飞牛端初始管理密码为 <span class="font-semibold text-slate-700 dark:text-slate-200">123456</span>；登录后可在「设置」中修改为自己的密码。管理密码仅用于保护管理功能，打开应用和搜索资源不需要密码。
+        </div>
         <div v-else class="text-[11px] text-slate-400 dark:text-slate-500 flex items-start gap-1.5">
           <X class="h-3.5 w-3.5 shrink-0 mt-0.5" />
-          <span>管理密码仅用于保护管理功能，打开应用和搜索资源不需要密码。若遗忘，可删除数据目录的数据库（飞牛端为 data/juhe.db，其他端为 data/qidian.db）中 settings 表的 admin_password_hash 记录后重启服务，即可恢复免密。</span>
+          <span>管理密码仅用于保护管理功能，打开应用和搜索资源不需要密码。若遗忘密码，请按应用说明重置后重新设置。</span>
         </div>
       </div>
     </div>

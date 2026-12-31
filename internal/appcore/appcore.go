@@ -31,11 +31,12 @@ type Options struct {
 	// DesktopAuth enables the desktop-only session header transport and CORS
 	// policy. It must only be set by the in-process desktop application.
 	DesktopAuth bool
-	// RequireAdminPassword enables the fnOS default password policy: the
-	// documented default initial password (123456) is installed on first start
-	// and the console can never be accessed without logging in. Only the fnOS
-	// FPK build sets this; desktop, Linux and Docker editions are passwordless
-	// unless the owner enables one.
+	// RequireAdminPassword forces console management-password protection on
+	// (used by the fnOS FPK build). No password is generated or written to
+	// disk: the console stays fail-closed until the owner sets their own
+	// management password on first entering a management page. Opening the app
+	// and public search still need no password. Desktop, Linux and Docker
+	// editions remain passwordless unless the owner enables one.
 	RequireAdminPassword bool
 	// Edition identifies the runtime packaging for the updater: windows, macos,
 	// linux or docker. Empty falls back to runtime.GOOS.
@@ -63,8 +64,6 @@ type App struct {
 	Catalog       *appcatalog.Manager
 	Updater       *updater.Service
 	DefaultKey    string
-	InitialPwd    string
-	PwdCreated    bool
 
 	cron      *cron.Cron
 	stopCh    chan struct{}
@@ -87,27 +86,34 @@ func Open(cfg config.Config, opts Options) (*App, error) {
 	}()
 
 	// Admin password policy:
-	// - Fresh fnOS installs receive the default password (123456) in storage,
-	//   but console protection stays OFF so the first visit is passwordless.
-	//   The owner can enable it from Settings and then change the password.
+	// - fnOS is fail-closed: management-password protection is always on and a
+	//   known initial password (123456) is seeded when no password exists or
+	//   when upgrading from builds with an untouched auto-generated initial
+	//   password file. Opening the app and public search need no password; the
+	//   owner logs in on the first management use and can change the password
+	//   in Settings. No password is hidden in files or logs.
 	// - Other platforms stay passwordless by default; when the owner enables
-	//   protection without setting a new password, the same default is used.
+	//   protection without setting a new password, the default is used.
 	// - Existing explicit passwords are preserved and remain enabled.
-	var initialPwd string
-	var pwdCreated bool
-	if opts.RequireAdminPassword {
-		initialPwd, pwdCreated, err = st.EnsureAdminPassword(cfg.DataDir)
-		if err != nil {
-			return nil, fmt.Errorf("初始化管理密码失败: %w", err)
+	requireAdmin := opts.RequireAdminPassword || opts.Edition == "fnos"
+	if requireAdmin {
+		initFile := filepath.Join(cfg.DataDir, store.InitialPasswordFile)
+		_, statErr := os.Stat(initFile)
+		hadInitialFile := statErr == nil
+		useInitial := !st.HasAdminPassword() || hadInitialFile || st.VerifyAdminPassword(store.DefaultInitialAdminPassword)
+		store.ClearInitialPasswordFile(cfg.DataDir)
+		if useInitial {
+			if err := st.SetAdminPassword(store.DefaultInitialAdminPassword); err != nil {
+				return nil, fmt.Errorf("初始化管理密码失败: %w", err)
+			}
 		}
 		if err := st.SetAdminPasswordEnabled(true); err != nil {
 			return nil, fmt.Errorf("启用管理密码保护失败: %w", err)
 		}
-		if pwdCreated {
-			log.Printf("[起点聚合网盘搜索] 已启用控制台管理密码保护（飞牛端默认），初始管理密码: %s（已写入 %s）；首次登录后请在「系统设置」中修改，修改成功后该文件会自动删除",
-				initialPwd, filepath.Join(cfg.DataDir, store.InitialPasswordFile))
+		if useInitial {
+			log.Printf("[起点聚合网盘搜索] 管理密码保护已启用；初始管理密码 123456，首次进入管理功能时用它登录，登录后可在「设置」中修改")
 		} else {
-			log.Printf("[起点聚合网盘搜索] 控制台管理密码保护已启用（飞牛端默认）")
+			log.Printf("[起点聚合网盘搜索] 管理密码保护已启用")
 		}
 	} else if st.GetRawSetting("admin_password_enabled") == "" {
 		initFile := filepath.Join(cfg.DataDir, store.InitialPasswordFile)
@@ -116,39 +122,22 @@ func Open(cfg config.Config, opts Options) (*App, error) {
 		switch {
 		case st.HasAdminPassword() && hasInitialFile:
 			// Upgrading from a build that auto-generated an initial password.
-			if opts.Edition == "fnos" {
-				if err := st.SetAdminPasswordEnabled(false); err != nil {
-					return nil, fmt.Errorf("初始化管理密码状态失败: %w", err)
-				}
-				store.ClearInitialPasswordFile(cfg.DataDir)
-				log.Printf("[起点聚合网盘搜索] 管理密码保护默认关闭；默认密码已保留，可在「系统设置」中开启并修改")
-			} else {
-				if err := st.ClearAdminPassword(); err != nil {
-					return nil, fmt.Errorf("清理旧版初始管理密码失败: %w", err)
-				}
-				store.ClearInitialPasswordFile(cfg.DataDir)
-				log.Printf("[起点聚合网盘搜索] 当前平台默认无需管理密码，已移除旧版自动生成的初始密码")
+			if err := st.ClearAdminPassword(); err != nil {
+				return nil, fmt.Errorf("清理旧版初始管理密码失败: %w", err)
 			}
+			store.ClearInitialPasswordFile(cfg.DataDir)
+			log.Printf("[起点聚合网盘搜索] 当前平台默认无需管理密码，已移除旧版自动生成的初始密码")
 		case st.HasAdminPassword():
 			if err := st.SetAdminPasswordEnabled(true); err != nil {
 				return nil, fmt.Errorf("初始化管理密码状态失败: %w", err)
 			}
 			log.Printf("[起点聚合网盘搜索] 控制台已启用自定义管理密码")
 		default:
-			if opts.Edition == "fnos" {
-				if err := st.SetAdminPassword(store.DefaultInitialAdminPassword); err != nil {
-					return nil, fmt.Errorf("写入默认管理密码失败: %w", err)
-				}
-			}
 			if err := st.SetAdminPasswordEnabled(false); err != nil {
 				return nil, fmt.Errorf("初始化管理密码状态失败: %w", err)
 			}
 			store.ClearInitialPasswordFile(cfg.DataDir)
-			if opts.Edition == "fnos" {
-				log.Printf("[起点聚合网盘搜索] 已写入默认管理密码，管理密码保护默认关闭；可在「系统设置」中开启并修改")
-			} else {
-				log.Printf("[起点聚合网盘搜索] 当前平台默认无需管理密码，控制台可直接访问")
-			}
+			log.Printf("[起点聚合网盘搜索] 当前平台默认无需管理密码，控制台可直接访问")
 		}
 	} else if st.AdminPasswordEnabled() && !st.HasAdminPassword() {
 		// Corrupted or manually cleared hash while the switch is on: restore the
@@ -204,7 +193,7 @@ func Open(cfg config.Config, opts Options) (*App, error) {
 	if err != nil {
 		return nil, fmt.Errorf("初始化 HTTP 服务失败: %w", err)
 	}
-	srv.SetRequireAdminPassword(opts.RequireAdminPassword)
+	srv.SetRequireAdminPassword(requireAdmin)
 	if opts.DesktopAuth {
 		srv.EnableDesktopAuth()
 	}
@@ -224,7 +213,7 @@ func Open(cfg config.Config, opts Options) (*App, error) {
 			DataDir:        cfg.DataDir,
 			Edition:        opts.Edition,
 			CurrentVersion: version.Version,
-			Disabled:       opts.RequireAdminPassword || opts.DisableUpdater,
+			Disabled:       requireAdmin || opts.DisableUpdater,
 			StagedUpdate:   opts.StagedUpdate,
 			Mirrors:        catalogMgr.Mirrors,
 		})
@@ -279,8 +268,6 @@ func Open(cfg config.Config, opts Options) (*App, error) {
 		Catalog:       catalogMgr,
 		Updater:       updSvc,
 		DefaultKey:    defaultKey.KeyMasked,
-		InitialPwd:    initialPwd,
-		PwdCreated:    pwdCreated,
 		cron:          scheduler,
 		stopCh:        stopCh,
 	}

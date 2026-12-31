@@ -14,7 +14,7 @@
 - 零登录、零 Cookie：不保存任何网盘账号，不调用用户 Cookie。
 - 服务端只提供链接与提取码，保存/转存/下载由用户在浏览器中完成。
 - 链接检测仅做匿名访问，不绕过验证码或反爬机制。
-- `/api/v1/*` 与 `/mcp` 始终要求 API Key；所有平台默认不启用管理密码，可在设置中自行开启或关闭。开启后首页搜索只读接口仍无需登录，API 密钥、收藏订阅、设置与管理接口必须登录；`/mcp` 另受 AI 调用开关控制（默认关闭），REST API 不受该开关影响；HTTP 默认仅监听 IPv4，IPv6 需在设置中显式开启。
+- `/api/v1/*` 与 `/mcp` 始终要求 API Key；桌面、Linux、Docker 等平台默认不启用管理密码，可在设置中自行开启或关闭。飞牛端默认启用管理密码保护，初始管理密码为 `123456`（不写入隐藏文件或日志，登录框和设置页有提示）：`GET /api/auth/status` 返回 `admin_password_enabled: true`、`authenticated: false`、`setup_required: false`，未登录时 `requireConsole` 会拒绝全部控制台/API 密钥/设置接口；打开应用和搜索资源无需密码，首次进入管理功能用初始密码登录后可在设置中修改（至少 8 位，同时包含字母和数字）；升级会清除旧版随机初始密码文件并恢复初始密码；若数据库密码哈希被清除，重启后同样恢复初始密码 `123456`。开启后首页搜索只读接口仍无需登录，API 密钥、收藏订阅、设置与管理接口必须登录；`/mcp` 另受 AI 调用开关控制（默认关闭），REST API 不受该开关影响；HTTP 默认仅监听 IPv4，IPv6 需在设置中显式开启。
 
 ---
 
@@ -189,7 +189,7 @@ POST       /api/console/update/apply            # 下载校验并安装更新（
 
 完整的参数与响应结构见 `GET /openapi.json`。
 
-鉴权策略补充：所有平台（含飞牛 FPK）默认不启用管理密码，首次打开可直接使用；在设置中自行启用密码后，除 `/api/console/search`、`/search/stream`、`/items/`、`/verify` 为公开只读接口外，其余 `/api/console/*` 均经 `requireConsole` 要求登录。旧版遗留的自动初始密码（存在 `initial_password.txt`）升级后会自动清理为免密，用户自行修改过的密码则保留。桌面端鉴权补充：桌面模式（`appcore.Options{DesktopAuth: true}`）下 `/api/auth/status` 返回 `desktop: true`，默认 `admin_password_enabled: false`（免密）；如用户手动启用密码，`/api/auth/login` 除设置会话 Cookie 外额外返回 `desktop_token`，后续请求可用 `X-Qidian-Desktop-Session` 请求头携带该令牌。该请求头仅在桌面端启用时被接受，普通服务端部署不会识别它；桌面端 CORS 仅允许 Wails WebView 来源（`http://wails.localhost`、`https://wails.localhost`、`wails://wails`），其他网页 Origin 的跨源请求与写操作均被拒绝。
+鉴权策略补充：非飞牛平台默认不启用管理密码，首次打开可直接使用；在设置中自行启用密码后，除 `/api/console/search`、`/search/stream`、`/items/`、`/verify` 为公开只读接口外，其余 `/api/console/*` 均经 `requireConsole` 要求登录。飞牛端（`QIDIAN_EDITION=fnos` 或 `Options{Edition:"fnos"}`）强制启用保护且不可关闭；首次启动若没有密码哈希，会设置初始管理密码 `123456` 并启用保护，`GET /api/auth/status` 返回 `admin_password_enabled: true`、`authenticated: false`、`setup_required: false`，所有 `/api/console/*`（除公开搜索只读接口）返回 401；打开应用和搜索无需密码，首次进入管理功能时用初始密码登录，之后可在设置中修改（飞牛端修改密码要求至少 8 位且包含字母和数字）。升级时会清除旧版随机生成的 `initial_password.txt`/对应哈希并恢复初始密码 `123456`，已自行修改的自定义密码保留。运行中若密码哈希缺失，`GET /api/auth/status` 返回 `setup_required: true`，`POST /api/auth/setup` 仍可设置新密码并自动登录；重启后恢复初始密码 `123456`。桌面端鉴权补充：桌面模式（`appcore.Options{DesktopAuth: true}`）下 `/api/auth/status` 返回 `desktop: true`，默认 `admin_password_enabled: false`（免密）；如用户手动启用密码，`/api/auth/login` 除设置会话 Cookie 外额外返回 `desktop_token`，后续请求可用 `X-Qidian-Desktop-Session` 请求头携带该令牌。该请求头仅在桌面端启用时被接受，普通服务端部署不会识别它；桌面端 CORS 仅允许 Wails WebView 来源（`http://wails.localhost`、`https://wails.localhost`、`wails://wails`），其他网页 Origin 的跨源请求与写操作均被拒绝。
 
 ---
 
@@ -355,7 +355,7 @@ fnos/
    └─ wizard/                     # 空（无安装向导）
 ```
 
-- 构建：`pwsh -File fnos/build.ps1`，签名材料目录用 `FNOS_SIGN_DIR` 或 `-SignDir` 指定（内含 `fnpack.exe`、`developer.key`、`developer.crt`），产物输出到 `dist/JuhePanSearch.fpk`（飞牛端沿用 `JuhePanSearch` /「聚合网盘搜索」，不带「起点」）；-NoSign 仅用于本地调试。脚本交叉编译 FPK 内二进制时通过运行环境 `QIDIAN_EDITION=fnos` 标记飞牛端（禁用应用内更新），默认不启用管理密码，用户可在设置中自行开启；同时输出到 `dist/qidianpansou-linux-{amd64,arm64}` 的独立 Linux 二进制。签名材料不进入仓库、暂存目录和产物（脚本会校验包内无 `*.key`、签名包含 `META-INF/*`）。
+- 构建：`pwsh -File fnos/build.ps1`，签名材料目录用 `FNOS_SIGN_DIR` 或 `-SignDir` 指定（内含 `fnpack.exe`、`developer.key`、`developer.crt`），产物输出到 `dist/JuhePanSearch.fpk`（飞牛端沿用 `JuhePanSearch` /「聚合网盘搜索」，不带「起点」）；-NoSign 仅用于本地调试。脚本交叉编译 FPK 内二进制时通过运行环境 `QIDIAN_EDITION=fnos` 标记飞牛端（禁用应用内更新、默认启用管理密码保护、初始密码 `123456` 可在设置中修改），同时输出到 `dist/qidianpansou-linux-{amd64,arm64}` 的独立 Linux 二进制。签名材料不进入仓库、暂存目录和产物（脚本会校验包内无 `*.key`、签名包含 `META-INF/*`）。
 - 运行：`cmd/main` 以 `HOST=0.0.0.0 PORT=${TRIM_SERVICE_PORT:-8520}` 启动 `bin/juhe-pan-search-linux-<arch>`，数据在 `${TRIM_PKGVAR}/data`（`juhe.db`）、日志 `${TRIM_PKGVAR}/server.log`（≥5MB 滚动 `.1`）、`umask 077`。
 - 升级：`upgrade_init` 停进程并把数据库备份到 `${TRIM_PKGVAR}/backup`（`sqlite3` 可用时 `.backup` 为 `juhe.db.<旧版本>.bak`，否则整目录复制到 `backup/<旧版本>/`）；数据库结构迁移由程序启动时幂等完成。
 - 卸载：`uninstall_init` 仅停进程，保留 `${TRIM_PKGVAR}` 下的数据。
